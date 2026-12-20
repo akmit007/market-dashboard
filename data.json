@@ -1,0 +1,18 @@
+{
+  "last_updated": "2026-12-20 18:30 IST",
+  "benchmark": {
+    "name": "NIFTY 500",
+    "close": 24066.25,
+    "d": 0.0
+  },
+  "sectors": [
+    { "name": "Nifty Bank", "close": 0, "d": 0.0, "w": 0.0, "m": 0.0, "status": "LEADING" },
+    { "name": "Nifty IT", "close": 0, "d": 0.0, "w": 0.0, "m": 0.0, "status": "WEAKEST" },
+    { "name": "Nifty Pharma", "close": 0, "d": 0.0, "w": 0.0, "m": 0.0, "status": "LEADING" },
+    { "name": "Nifty Auto", "close": 0, "d": 0.0, "w": 0.0, "m": 0.0, "status": "WEAKEST" },
+    { "name": "Nifty FMCG", "close": 0, "d": 0.0, "w": 0.0, "m": 0.0, "status": "STRENGTHENING" },
+    { "name": "Nifty Metal", "close": 0, "d": 0.0, "w": 0.0, "m": 0.0, "status": "WEAKEST" },
+    { "name": "Nifty Realty", "close": 0, "d": 0.0, "w": 0.0, "m": 0.0, "status": "LEADING" },
+    { "name": "Nifty Energy", "close": 0, "d": 0.0, "w": 0.0, "m": 0.0, "status": "WEAKEST" }
+  ]
+}
