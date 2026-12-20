@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NSE Sector Rotation — Auto Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #121c2f;
+      --border: #223250;
+      --text: #e8eefc;
+      --muted: #8fa3c8;
+      --green: #19c37d;
+      --red: #f25f5c;
+      --amber: #f5b942;
+      --blue: #4da3ff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      min-height: 100vh;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin-bottom: 16px;
+    }
+    .title h1 { font-size: 20px; font-weight: 700; }
+    .title p { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #1a2842;
+      border: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: none;
+      background: var(--blue);
+      color: #061021;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .stat .label { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    .stat .value { font-size: 22px; font-weight: 800; margin-top: 6px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    .search {
+      flex: 1;
+      min-width: 180px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 14px;
+    }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab {
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab.active { background: var(--blue); color: #061021; border-color: var(--blue); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .sector-name { font-size: 16px; font-weight: 700; }
+    .sector-close { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .badge {
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .LEADING { background: rgba(25, 195, 125, 0.16); color: var(--green); border: 1px solid rgba(25, 195, 125, 0.35); }
+    .STRENGTHENING { background: rgba(77, 163, 255, 0.16); color: var(--blue); border: 1px solid rgba(77, 163, 255, 0.35); }
+    .WEAKENING { background: rgba(245, 185, 66, 0.16); color: var(--amber); border: 1px solid rgba(245, 185, 66, 0.35); }
+    .WEAKEST { background: rgba(242, 95, 92, 0.16); color: var(--red); border: 1px solid rgba(242, 95, 92, 0.35); }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .metric {
+      background: #0d1627;
+      border: 1px solid #1b2a46;
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
+    }
+    .metric .m-lbl { font-size: 10px; color: var(--muted); }
+    .metric .m-val { font-size: 14px; font-weight: 700; margin-top: 4px; }
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    .flat { color: var(--muted); }
+    .empty {
+      padding: 28px;
+      text-align: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      color: var(--muted);
+    }
+    .footer { margin-top: 18px; text-align: center; font-size: 11px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">
+      <h1>NSE Sector Rotation</h1>
+      <p id="subtitle">Loading latest data from data.json...</p>
+    </div>
+    <div class="meta">
+      <div class="pill" id="benchPill">NIFTY 500: --</div>
+      <button class="btn" onclick="loadData(true)">Refresh</button>
+    </div>
+  </div>
+  <div class="summary">
+    <div class="stat"><div class="label">Total Sectors</div><div class="value" id="totalCount">0</div></div>
+    <div class="stat"><div class="label">Leading</div><div class="value pos" id="leadingCount">0</div></div>
+    <div class="stat"><div class="label">Strengthening</div><div class="value" style="color: var(--blue)" id="strengtheningCount">0</div></div>
+    <div class="stat"><div class="label">Weakest</div><div class="value neg" id="weakestCount">0</div></div>
+  </div>
+  <div class="controls">
+    <input type="text" id="searchInput" class="search" placeholder="Sector search karein (e.g. Bank, IT, Pharma)..." oninput="render()" />
+    <div class="tabs">
+      <button class="tab active" onclick="setFilter('ALL', this)">All</button>
+      <button class="tab" onclick="setFilter('LEADING', this)">Leading</button>
+      <button class="tab" onclick="setFilter('STRENGTHENING', this)">Strengthening</button>
+      <button class="tab" onclick="setFilter('WEAKENING', this)">Weakening</button>
+      <button class="tab" onclick="setFilter('WEAKEST', this)">Weakest</button>
+    </div>
+  </div>
+  <div id="grid" class="grid"></div>
+  <div class="footer">Auto-updated via GitHub Actions • Data source: data.json</div>
+  <script>
+    let allSectors = [];
+    let currentFilter = 'ALL';
+    function fmt(val) {
+      if (val === undefined || val === null || isNaN(val)) return '—';
+      const n = Number(val);
+      return (n > 0 ? '+' : '') + n.toFixed(2) + '%';
+    }
+    function cls(val) {
+      if (val > 0) return 'pos';
+      if (val < 0) return 'neg';
+      return 'flat';
+    }
+    function setFilter(status, btn) {
+      currentFilter = status;
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      render();
+    }
+    function render() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const filtered = allSectors.filter(s => (currentFilter === 'ALL' || s.status === currentFilter) && s.name.toLowerCase().includes(q));
+      const grid = document.getElementById('grid');
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="empty">Koi sector match nahi hua.</div>';
+        return;
+      }
+      grid.innerHTML = filtered.map(s => `
+        <div class="card">
+          <div class="card-top">
+            <div>
+              <div class="sector-name">${s.name}</div>
+              <div class="sector-close">${s.close ? 'Close: ' + Number(s.close).toLocaleString('en-IN') : 'Index Data'}</div>
+            </div>
+            <span class="badge ${s.status}">${s.status}</span>
+          </div>
+          <div class="metrics">
+            <div class="metric"><div class="m-lbl">Daily</div><div class="m-val ${cls(s.d)}">${fmt(s.d)}</div></div>
+            <div class="metric"><div class="m-lbl">WTD (5D)</div><div class="m-val ${cls(s.w)}">${fmt(s.w)}</div></div>
+            <div class="metric"><div class="m-lbl">MTD (21D)</div><div class="m-val ${cls(s.m)}">${fmt(s.m)}</div></div>
+          </div>
+        </div>
+      `).join('');
+    }
+    async function loadData(force = false) {
+      try {
+        const res = await fetch('./data.json' + (force ? '?t=' + Date.now() : ''));
+        if (!res.ok) throw new Error('data.json load nahi hua');
+        const data = await res.json();
+        allSectors = Array.isArray(data.sectors) ? data.sectors : [];
+        document.getElementById('subtitle').textContent = 'Last Updated: ' + (data.last_updated || 'Unknown');
+        if (data.benchmark) {
+          const bClose = data.benchmark.close ? Number(data.benchmark.close).toLocaleString('en-IN') : '--';
+          const bDay = data.benchmark.d !== undefined ? ' (' + fmt(data.benchmark.d) + ')' : '';
+          document.getElementById('benchPill').textContent = (data.benchmark.name || 'NIFTY 500') + ': ' + bClose + bDay;
+        }
+        document.getElementById('totalCount').textContent = allSectors.length;
+        document.getElementById('leadingCount').textContent = allSectors.filter(s => s.status === 'LEADING').length;
+        document.getElementById('strengtheningCount').textContent = allSectors.filter(s => s.status === 'STRENGTHENING').length;
+        document.getElementById('weakestCount').textContent = allSectors.filter(s => s.status === 'WEAKEST').length;
+        render();
+      } catch (err) {
+        document.getElementById('subtitle').textContent = 'Error: data.json nahi mili';
+        document.getElementById('grid').innerHTML = '<div class="empty">Ensure <b>index.html</b> aur <b>data.json</b> ek hi folder mein hon.</div>';
+      }
+    }
+    loadData();
+  </script>
+</body>
+</html>
