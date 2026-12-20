@@ -1,18 +1,74 @@
 {
-  "last_updated": "2026-12-20 18:30 IST",
+  "last_updated": "2026-12-21 00:36 IST",
   "benchmark": {
     "name": "NIFTY 500",
-    "close": 24066.25,
-    "d": 0.0
+    "close": 24122.05,
+    "d": 0.38
   },
   "sectors": [
-    { "name": "Nifty Bank", "close": 0, "d": 0.0, "w": 0.0, "m": 0.0, "status": "LEADING" },
-    { "name": "Nifty IT", "close": 0, "d": 0.0, "w": 0.0, "m": 0.0, "status": "WEAKEST" },
-    { "name": "Nifty Pharma", "close": 0, "d": 0.0, "w": 0.0, "m": 0.0, "status": "LEADING" },
-    { "name": "Nifty Auto", "close": 0, "d": 0.0, "w": 0.0, "m": 0.0, "status": "WEAKEST" },
-    { "name": "Nifty FMCG", "close": 0, "d": 0.0, "w": 0.0, "m": 0.0, "status": "STRENGTHENING" },
-    { "name": "Nifty Metal", "close": 0, "d": 0.0, "w": 0.0, "m": 0.0, "status": "WEAKEST" },
-    { "name": "Nifty Realty", "close": 0, "d": 0.0, "w": 0.0, "m": 0.0, "status": "LEADING" },
-    { "name": "Nifty Energy", "close": 0, "d": 0.0, "w": 0.0, "m": 0.0, "status": "WEAKEST" }
+    {
+      "name": "Nifty Bank",
+      "close": 63909.6,
+      "d": 0.52,
+      "w": -1.0,
+      "m": 3.02,
+      "status": "WEAKENING"
+    },
+    {
+      "name": "Nifty IT",
+      "close": 32692.7,
+      "d": 1.35,
+      "w": -4.38,
+      "m": 4.58,
+      "status": "WEAKENING"
+    },
+    {
+      "name": "Nifty Pharma",
+      "close": 31693.9,
+      "d": 1.48,
+      "w": 4.86,
+      "m": 12.39,
+      "status": "LEADING"
+    },
+    {
+      "name": "Nifty Auto",
+      "close": 28396.55,
+      "d": -0.14,
+      "w": -1.06,
+      "m": 3.66,
+      "status": "WEAKENING"
+    },
+    {
+      "name": "Nifty FMCG",
+      "close": 49103.9,
+      "d": 0.45,
+      "w": -0.09,
+      "m": 3.23,
+      "status": "WEAKENING"
+    },
+    {
+      "name": "Nifty Metal",
+      "close": 11638.2,
+      "d": 0.41,
+      "w": -0.03,
+      "m": -4.78,
+      "status": "WEAKEST"
+    },
+    {
+      "name": "Nifty Realty",
+      "close": 929.7,
+      "d": -1.83,
+      "w": -1.78,
+      "m": 1.2,
+      "status": "WEAKENING"
+    },
+    {
+      "name": "Nifty Energy",
+      "close": 36566.4,
+      "d": 0.31,
+      "w": -0.37,
+      "m": -1.12,
+      "status": "WEAKEST"
+    }
   ]
 }
