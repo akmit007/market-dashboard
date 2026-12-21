@@ -3,18 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NSE Sector Rotation — Report</title>
+  <title>Market Command Centre</title>
   <style>
     :root {
-      --bg: #0b1220;
-      --card: #121c2f;
-      --border: #223250;
-      --text: #e8eefc;
-      --muted: #8fa3c8;
-      --green: #19c37d;
-      --red: #f25f5c;
-      --amber: #f5b942;
-      --blue: #4da3ff;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --green: #059669;
+      --green-bg: #dcfce7;
+      --blue: #2563eb;
+      --blue-bg: #dbeafe;
+      --amber: #d97706;
+      --amber-bg: #fef3c7;
+      --red: #dc2626;
+      --red-bg: #fee2e2;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -23,167 +27,244 @@
       color: var(--text);
       padding: 16px;
     }
-    .wrap { max-width: 960px; margin: 0 auto; }
-    .header {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 12px; padding: 16px; background: var(--card); border: 1px solid var(--border);
-      border-radius: 12px; margin-bottom: 14px;
+    .page {
+      max-width: 980px;
+      margin: 0 auto 20px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
     }
-    .header h1 { font-size: 20px; }
-    .header p { font-size: 12px; color: var(--muted); margin-top: 4px; }
-    .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .pill {
-      padding: 6px 12px; border-radius: 999px; background: #1a2842;
-      border: 1px solid var(--border); font-size: 12px;
+    .topbar {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 16px;
+      gap: 10px; flex-wrap: wrap;
     }
+    .eyebrow { font-size: 10px; font-weight: 800; letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
+    .title { font-size: 24px; font-weight: 800; margin-top: 2px; }
+    .sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .meta-right { text-align: right; font-size: 11px; color: var(--muted); }
     .btn {
-      padding: 8px 13px; border-radius: 9px; border: none; font-weight: 700;
-      font-size: 12px; cursor: pointer; background: var(--blue); color: #061021;
+      margin-top: 6px; padding: 6px 12px; border-radius: 6px; border: 1px solid #0f172a;
+      background: #0f172a; color: #fff; font-size: 11px; font-weight: 700; cursor: pointer;
     }
-    .btn.secondary { background: var(--green); }
-    .summary {
-      display: grid; grid-template-columns: repeat(5, minmax(110px, 1fr));
-      gap: 10px; margin-bottom: 14px;
+    .btn.light { background: #fff; color: #0f172a; margin-right: 4px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .box { border: 1px solid var(--border); border-radius: 8px; padding: 14px; background: #fff; }
+    .box-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 8px; }
+    .big-num { font-size: 26px; font-weight: 800; color: var(--text); }
+    .spark-wrap { background: #f1f5f9; border-radius: 6px; padding: 10px; margin-top: 8px; }
+
+    .snap-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .snap-card { padding: 10px 12px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; }
+    .snap-card .lbl { font-size: 10px; font-weight: 800; letter-spacing: .04em; }
+    .snap-card .num { font-size: 18px; font-weight: 800; }
+    .c-lead { background: var(--green-bg); color: #065f46; }
+    .c-str { background: var(--blue-bg); color: #1e40af; }
+    .c-weak { background: var(--amber-bg); color: #92400e; }
+    .c-worst { background: var(--red-bg); color: #991b1b; }
+
+    /* Quadrant Matrix */
+    .matrix {
+      position: relative; width: 100%; height: 280px; border: 1px solid var(--border);
+      display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+      overflow: hidden; border-radius: 6px;
     }
-    .stat {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 10px; padding: 12px;
+    .q-str { background: #eff6ff; padding: 6px 8px; font-size: 10px; font-weight: 800; color: #1e40af; }
+    .q-lead { background: #ecfdf5; padding: 6px 8px; font-size: 10px; font-weight: 800; color: #065f46; text-align: right; }
+    .q-worst { background: #fef2f2; padding: 6px 8px; font-size: 10px; font-weight: 800; color: #991b1b; display: flex; align-items: flex-end; }
+    .q-weak { background: #fffbeb; padding: 6px 8px; font-size: 10px; font-weight: 800; color: #92400e; display: flex; align-items: flex-end; justify-content: flex-end; }
+    .dot {
+      position: absolute; transform: translate(-50%, -50%);
+      width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #fff;
+      cursor: pointer; z-index: 3;
     }
-    .stat .lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; }
-    .stat .val { font-size: 20px; font-weight: 800; margin-top: 4px; }
-    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-    .search {
-      flex: 1; min-width: 180px; padding: 9px 12px; border-radius: 9px;
-      border: 1px solid var(--border); background: var(--card); color: var(--text);
+    .dot-label {
+      position: absolute; transform: translate(8px, -50%); font-size: 9px;
+      font-weight: 700; color: #0f172a; white-space: nowrap; pointer-events: none; z-index: 2;
     }
-    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-    .tab {
-      padding: 7px 11px; border-radius: 999px; border: 1px solid var(--border);
-      background: var(--card); color: var(--muted); font-size: 12px; cursor: pointer;
-    }
-    .tab.active { background: var(--blue); color: #061021; border-color: var(--blue); font-weight: 700; }
-    .table-box {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 12px; overflow-x: auto;
-    }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
-    th { font-size: 11px; text-transform: uppercase; color: var(--muted); background: #0f1829; }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #f1f5f9; font-size: 10px; text-transform: uppercase; color: var(--muted); font-weight: 800; }
     tr:last-child td { border-bottom: none; }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
     .pos { color: var(--green); font-weight: 700; }
     .neg { color: var(--red); font-weight: 700; }
-    .flat { color: var(--muted); }
-    .badge {
-      display: inline-block; padding: 3px 8px; border-radius: 999px;
-      font-size: 10px; font-weight: 800;
-    }
-    .LEADING { background: rgba(25,195,125,.16); color: var(--green); }
-    .STRENGTHENING { background: rgba(77,163,255,.16); color: var(--blue); }
-    .WEAKENING { background: rgba(245,185,66,.16); color: var(--amber); }
-    .WEAKEST { background: rgba(242,95,92,.16); color: var(--red); }
+    .badge { padding: 2px 7px; border-radius: 999px; font-size: 9px; font-weight: 800; display: inline-block; }
 
-    @media (max-width: 640px) {
-      .summary { grid-template-columns: repeat(2, 1fr); }
+    .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+    .tab { padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; background: #fff; font-size: 11px; font-weight: 700; cursor: pointer; color: var(--muted); }
+    .tab.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+
+    .footer {
+      display: flex; justify-content: space-between; font-size: 10px; color: var(--muted);
+      border-top: 1px solid var(--border); padding-top: 10px; margin-top: 14px;
     }
+
+    @media (max-width: 720px) { .grid-2 { grid-template-columns: 1fr; } }
     @media print {
-      body { background: #fff; color: #111; padding: 0; }
-      .wrap { max-width: 100%; }
-      .btn, .controls { display: none !important; }
-      .header, .stat, .table-box {
-        background: #fff !important; color: #111 !important;
-        border: 1px solid #cbd5e1 !important; box-shadow: none !important;
-      }
-      th { background: #f1f5f9 !important; color: #111 !important; }
-      th, td { border-color: #cbd5e1 !important; padding: 7px 9px; font-size: 11px; }
-      .pill { background: #f1f5f9 !important; color: #111 !important; border-color: #cbd5e1 !important; }
-      .pos { color: #0b7a4b !important; }
-      .neg { color: #b91c1c !important; }
-      .badge { border: 1px solid #94a3b8; color: #111 !important; background: #f8fafc !important; }
+      body { background: #fff; padding: 0; }
+      .page { border: none; padding: 12px; margin-bottom: 0; page-break-after: always; }
+      .btn, .tabs { display: none !important; }
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="header">
+  <div class="page">
+    <div class="topbar">
       <div>
-        <h1>NSE Sector Rotation Report</h1>
-        <p id="subtitle">Loading data.json...</p>
+        <div class="eyebrow">PERSONAL RESEARCH / COMMAND CENTRE</div>
+        <div class="title">Market command centre</div>
+        <div class="sub">Nifty 500 benchmark | Relative return vs Nifty 500 (D=1, W=5, M=21, Q=63 sessions)</div>
       </div>
-      <div class="actions">
-        <div class="pill" id="benchPill">NIFTY 500: --</div>
-        <button class="btn" onclick="loadData(true)">Refresh</button>
-        <button class="btn secondary" onclick="window.print()">Save as PDF</button>
-      </div>
-    </div>
-
-    <div class="summary">
-      <div class="stat"><div class="lbl">Total</div><div class="val" id="cTotal">0</div></div>
-      <div class="stat"><div class="lbl">Leading</div><div class="val pos" id="cLead">0</div></div>
-      <div class="stat"><div class="lbl">Strengthening</div><div class="val" style="color:var(--blue)" id="cStr">0</div></div>
-      <div class="stat"><div class="lbl">Weakening</div><div class="val" style="color:var(--amber)" id="cWeak">0</div></div>
-      <div class="stat"><div class="lbl">Weakest</div><div class="val neg" id="cWeakest">0</div></div>
-    </div>
-
-    <div class="controls">
-      <input id="q" class="search" placeholder="Sector search karein..." oninput="render()" />
-      <div class="tabs">
-        <button class="tab active" onclick="setFilter('ALL', this)">All</button>
-        <button class="tab" onclick="setFilter('LEADING', this)">Leading</button>
-        <button class="tab" onclick="setFilter('STRENGTHENING', this)">Strengthening</button>
-        <button class="tab" onclick="setFilter('WEAKENING', this)">Weakening</button>
-        <button class="tab" onclick="setFilter('WEAKEST', this)">Weakest</button>
+      <div class="meta-right">
+        <div style="font-weight:800;color:#0f172a;">01 / COMMAND CENTRE</div>
+        <div id="updatedText">Data: Loading...</div>
+        <div>
+          <button class="btn light" onclick="loadData(true)">Refresh</button>
+          <button class="btn" onclick="window.print()">Save PDF</button>
+        </div>
       </div>
     </div>
 
-    <div class="table-box">
-      <table>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Sector / Index</th>
-            <th class="num">Close</th>
-            <th class="num">1D %</th>
-            <th class="num">5D %</th>
-            <th class="num">21D %</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody id="rows"></tbody>
-      </table>
+    <div class="grid-2">
+      <div class="box">
+        <div class="box-title">NIFTY 500 / Last 64 sessions</div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;">
+          <div class="big-num" id="benchClose">--</div>
+          <div id="benchDay" style="font-size:14px;font-weight:700;">--</div>
+        </div>
+        <div class="spark-wrap">
+          <svg id="sparkSvg" viewBox="0 0 400 95" width="100%" height="95" preserveAspectRatio="none"></svg>
+        </div>
+      </div>
+
+      <div class="box">
+        <div class="box-title">ROTATION SNAPSHOT</div>
+        <div class="snap-grid">
+          <div class="snap-card c-lead"><span class="lbl">LEADING</span><span class="num" id="sLead">0</span></div>
+          <div class="snap-card c-str"><span class="lbl">STRENGTHENING</span><span class="num" id="sStr">0</span></div>
+          <div class="snap-card c-weak"><span class="lbl">WEAKENING</span><span class="num" id="sWeak">0</span></div>
+          <div class="snap-card c-worst"><span class="lbl">WEAKEST</span><span class="num" id="sWorst">0</span></div>
+        </div>
+        <div style="margin-top:12px;font-size:11px;color:var(--muted);">
+          Tracked Groups: <b id="sTotal" style="color:#0f172a;">0</b> NSE Sectoral & Thematic Indices
+        </div>
+      </div>
+    </div>
+
+    <div class="box" style="margin-bottom:16px;">
+      <div class="box-title">Leadership and momentum matrix (X: 21D Relative Return | Y: Change vs prior 21D)</div>
+      <div class="matrix" id="matrix">
+        <div class="q-str">STRENGTHENING</div>
+        <div class="q-lead">LEADING</div>
+        <div class="q-worst">WEAKEST</div>
+        <div class="q-weak">WEAKENING</div>
+      </div>
+    </div>
+
+    <div class="box">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <div class="box-title" style="margin-bottom:0;">Sectoral & Thematic rotation heatmap</div>
+        <div class="tabs" style="margin-bottom:0;">
+          <button class="tab active" onclick="setCat('ALL', this)">All</button>
+          <button class="tab" onclick="setCat('Sector', this)">Sectors</button>
+          <button class="tab" onclick="setCat('Theme', this)">Themes</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Group</th>
+              <th class="num">D%</th>
+              <th class="num">W%</th>
+              <th class="num">M%</th>
+              <th class="num">Q%</th>
+              <th class="num">Score</th>
+              <th>Rotation</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div>PRIVATE RESEARCH | AUTO-UPDATED VIA GITHUB ACTIONS</div>
+      <div>01</div>
     </div>
   </div>
 
   <script>
-    let sectors = [];
-    let filterStatus = 'ALL';
-    const fmt = v => (v === null || v === undefined || isNaN(v)) ? '—' : (Number(v) > 0 ? '+' : '') + Number(v).toFixed(2) + '%';
-    const cls = v => Number(v) > 0 ? 'pos' : Number(v) < 0 ? 'neg' : 'flat';
+    let allData = [];
+    let currentCat = 'ALL';
+    const fmt = v => (v === null || v === undefined || isNaN(v)) ? '—' : (Number(v) > 0 ? '+' : '') + Number(v).toFixed(1);
+    const cls = v => Number(v) > 0 ? 'pos' : Number(v) < 0 ? 'neg' : '';
+    const badgeCls = s => s === 'LEADING' ? 'c-lead' : s === 'STRENGTHENING' ? 'c-str' : s === 'WEAKENING' ? 'c-weak' : 'c-worst';
+    const dotCol = s => s === 'LEADING' ? '#059669' : s === 'STRENGTHENING' ? '#2563eb' : s === 'WEAKENING' ? '#d97706' : '#dc2626';
 
-    function setFilter(st, el) {
-      filterStatus = st;
+    function setCat(c, el) {
+      currentCat = c;
       document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
       el.classList.add('active');
       render();
     }
 
+    function drawSparkline(arr) {
+      const svg = document.getElementById('sparkSvg');
+      if (!arr || arr.length < 2) { svg.innerHTML = ''; return; }
+      const min = Math.min(...arr), max = Math.max(...arr), range = (max - min) || 1;
+      const pts = arr.map((v, i) => {
+        const x = (i / (arr.length - 1)) * 400;
+        const y = 85 - ((v - min) / range) * 75;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+      svg.innerHTML = `<polyline fill="none" stroke="#2563eb" stroke-width="2" points="${pts}" />`;
+    }
+
+    function drawMatrix(list) {
+      const box = document.getElementById('matrix');
+      box.querySelectorAll('.dot, .dot-label').forEach(el => el.remove());
+      if (!list.length) return;
+      const maxX = Math.max(5, ...list.map(s => Math.abs(s.m || 0)));
+      const maxY = Math.max(5, ...list.map(s => Math.abs(s.m_chg || 0)));
+      list.forEach(s => {
+        const x = 50 + ((s.m || 0) / maxX) * 42;
+        const y = 50 - ((s.m_chg || 0) / maxY) * 42;
+        const d = document.createElement('div');
+        d.className = 'dot';
+        d.style.left = `${x}%`;
+        d.style.top = `${y}%`;
+        d.style.background = dotCol(s.status);
+        d.title = `${s.name}: M ${fmt(s.m)}%, ΔM ${fmt(s.m_chg)} pp`;
+        box.appendChild(d);
+
+        const lbl = document.createElement('div');
+        lbl.className = 'dot-label';
+        lbl.style.left = `${x}%`;
+        lbl.style.top = `${y}%`;
+        lbl.textContent = s.name;
+        box.appendChild(lbl);
+      });
+    }
+
     function render() {
-      const q = document.getElementById('q').value.trim().toLowerCase();
-      const list = sectors.filter(s => (filterStatus === 'ALL' || s.status === filterStatus) && s.name.toLowerCase().includes(q));
-      const tbody = document.getElementById('rows');
-      if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;">Koi sector match nahi hua.</td></tr>';
-        return;
-      }
-      tbody.innerHTML = list.map((s, i) => `
+      const list = allData.filter(s => currentCat === 'ALL' || s.category === currentCat);
+      drawMatrix(list);
+      document.getElementById('rows').innerHTML = list.map(s => `
         <tr>
-          <td>${i + 1}</td>
           <td><b>${s.name}</b></td>
-          <td class="num">${s.close ? Number(s.close).toLocaleString('en-IN') : '—'}</td>
           <td class="num ${cls(s.d)}">${fmt(s.d)}</td>
           <td class="num ${cls(s.w)}">${fmt(s.w)}</td>
           <td class="num ${cls(s.m)}">${fmt(s.m)}</td>
-          <td><span class="badge ${s.status}">${s.status}</span></td>
+          <td class="num ${cls(s.q)}">${fmt(s.q)}</td>
+          <td class="num"><b>${Number(s.score || 0).toFixed(1)}</b></td>
+          <td><span class="badge ${badgeCls(s.status)}">${s.status}</span></td>
         </tr>
       `).join('');
     }
@@ -191,17 +272,21 @@
     async function loadData(force = false) {
       const res = await fetch('./data.json' + (force ? '?t=' + Date.now() : ''));
       const data = await res.json();
-      sectors = Array.isArray(data.sectors) ? data.sectors : [];
-      document.getElementById('subtitle').textContent = 'Last Updated: ' + (data.last_updated || '—');
+      allData = Array.isArray(data.sectors) ? data.sectors : [];
+      document.getElementById('updatedText').textContent = 'Data: ' + (data.last_updated || '—');
       if (data.benchmark) {
-        document.getElementById('benchPill').textContent =
-          `${data.benchmark.name || 'NIFTY 500'}: ${Number(data.benchmark.close || 0).toLocaleString('en-IN')} (${fmt(data.benchmark.d)})`;
+        document.getElementById('benchClose').textContent = Number(data.benchmark.close || 0).toLocaleString('en-IN');
+        const bd = document.getElementById('benchDay');
+        bd.textContent = fmt(data.benchmark.d) + '%';
+        bd.className = cls(data.benchmark.d);
+        drawSparkline(data.benchmark.sparkline || []);
       }
-      document.getElementById('cTotal').textContent = sectors.length;
-      document.getElementById('cLead').textContent = sectors.filter(s => s.status === 'LEADING').length;
-      document.getElementById('cStr').textContent = sectors.filter(s => s.status === 'STRENGTHENING').length;
-      document.getElementById('cWeak').textContent = sectors.filter(s => s.status === 'WEAKENING').length;
-      document.getElementById('cWeakest').textContent = sectors.filter(s => s.status === 'WEAKEST').length;
+      const snap = data.snapshot || {};
+      document.getElementById('sTotal').textContent = data.total || allData.length;
+      document.getElementById('sLead').textContent = snap.LEADING ?? allData.filter(x => x.status === 'LEADING').length;
+      document.getElementById('sStr').textContent = snap.STRENGTHENING ?? allData.filter(x => x.status === 'STRENGTHENING').length;
+      document.getElementById('sWeak').textContent = snap.WEAKENING ?? allData.filter(x => x.status === 'WEAKENING').length;
+      document.getElementById('sWorst').textContent = snap.WEAKEST ?? allData.filter(x => x.status === 'WEAKEST').length;
       render();
     }
     loadData();
