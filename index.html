@@ -13,27 +13,34 @@ body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex San
 main{padding:14px;max-width:1000px;margin:auto}
 h1{margin:0;font-size:20px;font-weight:600}
 h2{font-size:15px;margin:22px 0 8px;font-weight:600}
-.sub{color:var(--mute);font-size:12px;margin:2px 0 12px}
+.sub{color:var(--mute);font-size:12px;margin:2px 0 4px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px}
-.hero{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.hero{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:10px}
 .hero b{font-size:26px;font-weight:600;display:block}
 .hero span{color:var(--mute);font-size:12px}
-.pos{color:var(--lead)}.neg{color:var(--worst)}
+.pos{color:var(--lead)}.neg{color:var(--worst)}.mid{color:var(--str)}
 .snap{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
 .snap div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;border-top-width:3px}
 .snap b{font-size:20px;display:block}.snap span{font-size:11px;color:var(--mute)}
-.tools{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
-.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;border-radius:18px;font:inherit;cursor:pointer}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;align-items:center}
+.chip,select,input{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;border-radius:18px;font:inherit}
+.chip{cursor:pointer;white-space:nowrap}
 .chip.on{background:var(--str);border-color:var(--str);color:#fff}
+.tabs .chip{padding:8px 18px;font-weight:500}
+input{min-width:140px}
 .wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:8px}
-table{border-collapse:collapse;width:100%;min-width:620px}
+table{border-collapse:collapse;width:100%;min-width:600px}
 th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
 th{font-weight:500;color:var(--mute);font-size:12px;cursor:pointer;user-select:none}
 th:first-child,td:first-child{text-align:left}
 tr:last-child td{border-bottom:0}
+tr.grp{cursor:pointer}
 td small{display:block;color:var(--mute);font-size:11px}
+td.inner{padding:0;background:var(--bg)}
+td.inner .wrap{border:0;border-radius:0;background:transparent}
+.sym{font-weight:600}.sym a{color:var(--str);text-decoration:none}
 .tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;background:var(--chip)}
-.note{color:var(--mute);font-size:12px;margin-top:8px}
+.note{color:var(--mute);font-size:12px;margin:8px 0}
 svg text{font:10px "IBM Plex Sans",sans-serif;fill:var(--ink)}
 </style>
 </head>
@@ -47,101 +54,128 @@ svg text{font:10px "IBM Plex Sans",sans-serif;fill:var(--ink)}
 </main>
 <script>
 const COL={LEADING:"var(--lead)",STRENGTHENING:"var(--str)",WEAKENING:"var(--weak)",WEAKEST:"var(--worst)"};
-let D=null,cat="All",st="All",sortK="score",sortDir=-1;
-const NS="http://www.w3.org/2000/svg";
+const ACT=["Breakout","Near breakout","Pullback","Early recovery"];
+const RSF=[0,60,70,80,90],SETF=["All",...ACT];
+let D=null,S=null,tab="rot",cat="All",st="All",sortK="score",sortDir=-1,minRS=0,setupF="All",grp="All",q="",sS="rs",dS=-1;
+const open=new Set(),NS="http://www.w3.org/2000/svg";
 const el=(t,a={},c=[])=>{const e=document.createElement(t);for(const k in a)k==="class"?e.className=a[k]:e.setAttribute(k,a[k]);[].concat(c).forEach(x=>{if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)))});return e};
 const sv=(t,a={},c=[])=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);[].concat(c).forEach(x=>{if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)))});return e};
 const n=(v,d=2)=>v==null||isNaN(v)?"–":Number(v).toLocaleString("en-IN",{minimumFractionDigits:d,maximumFractionDigits:d});
 const sg=v=>v==null||isNaN(v)?"–":(v>0?"+":"")+n(v);
 const cl=v=>v>0?"pos":v<0?"neg":"";
+const rsc=v=>v>=80?"pos":v>=60?"mid":"";
+const tv=s=>"https://www.tradingview.com/chart/?symbol="+encodeURIComponent("NSE:"+s.replace(/[&-]/g,"_"));
 
 async function load(){
-  try{
-    const r=await fetch("data.json?t="+Date.now(),{cache:"no-store"});
-    if(!r.ok)throw new Error(r.status);
-    D=await r.json();
-    let msg="Last updated: "+(D.last_updated||"unknown");
-    const t=Date.parse(String(D.last_updated||"").replace(/\s*IST\s*$/,"")+" +05:30");
-    if(!isNaN(t)&&(Date.now()-t)>4*24*3600*1000)msg+=" · data is more than 4 days old, check the GitHub Actions run";
-    document.getElementById("upd").textContent=msg;
-  }catch(e){
-    document.getElementById("upd").textContent="Could not load data.json. Check the file in the repo.";
-  }
-  render();
+  const j=async u=>{try{const r=await fetch(u+"?t="+Date.now(),{cache:"no-store"});return r.ok?await r.json():null}catch(e){return null}};
+  [D,S]=await Promise.all([j("data.json"),j("stocks.json")]);
+  const u=document.getElementById("upd");
+  if(!D){u.textContent="Could not load data.json. Check the file in the repo.";return}
+  let msg="Index data: "+(D.last_updated||"unknown")+(S?" · Stocks: "+S.last_updated:"");
+  const t=Date.parse(String(D.last_updated||"").replace(/\s*IST\s*$/,"")+" +05:30");
+  if(!isNaN(t)&&Date.now()-t>4*864e5)msg+=" · data is more than 4 days old, check the GitHub Actions run";
+  u.textContent=msg;render();
 }
 
-function spark(vals){
-  const w=160,h=48,mn=Math.min(...vals),mx=Math.max(...vals);
-  const pts=vals.map((v,i)=>(i/(vals.length-1)*w).toFixed(1)+","+(h-4-(v-mn)/(mx-mn||1)*(h-8)).toFixed(1)).join(" ");
-  const up=vals[vals.length-1]>=vals[0];
-  return sv("svg",{viewBox:`0 0 ${w} ${h}`,width:w,height:h},sv("polyline",{points:pts,fill:"none",stroke:up?"var(--lead)":"var(--worst)","stroke-width":"2","stroke-linejoin":"round"}));
-}
+function chip(l,on,f){const b=el("button",{class:"chip"+(on?" on":"")},l);b.onclick=f;return b}
+function bar(items,cur,set,fmt){const d=el("div",{class:"tools"});items.forEach(i=>d.append(chip(fmt?fmt(i):i,i===cur,()=>{set(i);render()})));return d}
 
+function spark(v){
+  const w=160,h=48,mn=Math.min(...v),mx=Math.max(...v);
+  const p=v.map((x,i)=>(i/(v.length-1)*w).toFixed(1)+","+(h-4-(x-mn)/(mx-mn||1)*(h-8)).toFixed(1)).join(" ");
+  return sv("svg",{viewBox:`0 0 ${w} ${h}`,width:w,height:h},sv("polyline",{points:p,fill:"none",stroke:v[v.length-1]>=v[0]?"var(--lead)":"var(--worst)","stroke-width":"2","stroke-linejoin":"round"}));
+}
 function hero(){
   const b=D.benchmark;if(!b)return null;
-  return el("div",{class:"card hero"},[
-    el("div",{},[el("span",{},(b.name||"Benchmark")+" · last close"),el("b",{},n(b.close)),
-      el("span",{class:cl(b.d)},sg(b.d)+"% today"+(b.sparkline?" · last "+b.sparkline.length+" sessions":""))]),
-    b.sparkline&&b.sparkline.length>2?spark(b.sparkline):null]);
+  return el("div",{class:"card hero"},[el("div",{},[el("span",{},(b.name||"Benchmark")+" · last close"),el("b",{},n(b.close)),
+    el("span",{class:cl(b.d)},sg(b.d)+"% today")]),b.sparkline&&b.sparkline.length>2?spark(b.sparkline):null]);
 }
-
 function snap(){
-  const s=D.snapshot;if(!s)return null;
-  const g=el("div",{class:"snap"});
-  ["LEADING","STRENGTHENING","WEAKENING","WEAKEST"].forEach(k=>{
-    const d=el("div",{style:"border-top-color:"+COL[k]},[el("b",{},s[k]??0),el("span",{},k.charAt(0)+k.slice(1).toLowerCase())]);g.append(d)});
+  const s=D.snapshot;if(!s)return null;const g=el("div",{class:"snap"});
+  ["LEADING","STRENGTHENING","WEAKENING","WEAKEST"].forEach(k=>g.append(el("div",{style:"border-top-color:"+COL[k]},[el("b",{},s[k]??0),el("span",{},k[0]+k.slice(1).toLowerCase())])));
   return g;
 }
-
 function quad(rows){
-  const W=360,H=300,P=28;
-  const xs=rows.map(r=>r.m),ys=rows.map(r=>r.m_chg);
-  const ax=Math.max(1,...xs.map(Math.abs))*1.15,ay=Math.max(1,...ys.map(Math.abs))*1.15;
-  const X=v=>P+(v+ax)/(2*ax)*(W-2*P),Y=v=>H-P-(v+ay)/(2*ay)*(H-2*P);
-  const s=sv("svg",{viewBox:`0 0 ${W} ${H}`,width:"100%"});
-  s.append(sv("line",{x1:X(0),y1:P/2,x2:X(0),y2:H-P/2,stroke:"var(--line)"}));
-  s.append(sv("line",{x1:P/2,y1:Y(0),x2:W-P/2,y2:Y(0),stroke:"var(--line)"}));
-  [["Strengthening",P/2+2,P/2+8,"start"],["Leading",W-P/2-2,P/2+8,"end"],["Weakest",P/2+2,H-P/2-2,"start"],["Weakening",W-P/2-2,H-P/2-2,"end"]]
-    .forEach(([t,x,y,a])=>s.append(sv("text",{x,y,"text-anchor":a,style:"fill:var(--mute)"},t)));
-  rows.forEach(r=>{
-    s.append(sv("circle",{cx:X(r.m),cy:Y(r.m_chg),r:5,fill:COL[r.status]||"var(--mute)"}));
-    s.append(sv("text",{x:X(r.m)+7,y:Y(r.m_chg)+3},r.name));
-  });
+  const W=360,H=300,P=28,ax=Math.max(1,...rows.map(r=>Math.abs(r.m)))*1.15,ay=Math.max(1,...rows.map(r=>Math.abs(r.m_chg)))*1.15;
+  const X=v=>P+(v+ax)/(2*ax)*(W-2*P),Y=v=>H-P-(v+ay)/(2*ay)*(H-2*P),s=sv("svg",{viewBox:`0 0 ${W} ${H}`,width:"100%"});
+  s.append(sv("line",{x1:X(0),y1:P/2,x2:X(0),y2:H-P/2,stroke:"var(--line)"}),sv("line",{x1:P/2,y1:Y(0),x2:W-P/2,y2:Y(0),stroke:"var(--line)"}));
+  [["Strengthening",16,20,"start"],["Leading",W-16,20,"end"],["Weakest",16,H-8,"start"],["Weakening",W-16,H-8,"end"]].forEach(([t,x,y,a])=>s.append(sv("text",{x,y,"text-anchor":a,style:"fill:var(--mute)"},t)));
+  rows.forEach(r=>s.append(sv("circle",{cx:X(r.m),cy:Y(r.m_chg),r:5,fill:COL[r.status]||"var(--mute)"}),sv("text",{x:X(r.m)+7,y:Y(r.m_chg)+3},r.name)));
   return el("div",{class:"card"},[s]);
+}
+
+const pass=x=>x.rs>=minRS&&(setupF==="All"||x.setup===setupF)&&(!q||x.s.toLowerCase().includes(q.toLowerCase()));
+const inGrp=(x,g)=>x.groups.some(y=>y.toLowerCase()===g.toLowerCase());
+
+function stockTable(list,flat){
+  const cols=[["s","Stock"],["rs","RS"],["score","Score"],["setup","Setup"],["close","Close"],["d","D %"],["ref","Ref"],["stop","Stop"],["risk","Risk %"]];
+  const head=el("tr",{},cols.map(([k,l])=>{const th=el("th",{},l+(flat&&k===sS?(dS<0?" ▾":" ▴"):""));if(flat)th.onclick=()=>{if(sS===k)dS*=-1;else{sS=k;dS=k==="s"?1:-1}render()};return th}));
+  const rows=list.map(x=>{const a=ACT.includes(x.setup);return el("tr",{},[
+    el("td",{class:"sym"},[el("a",{href:tv(x.s),target:"_blank",rel:"noopener"},x.s),flat?el("small",{},x.groups.join(", ")):null]),
+    el("td",{class:rsc(x.rs)},x.rs),el("td",{},x.score),
+    el("td",{},a||x.setup==="Extended"?el("span",{class:"tag"},x.setup):"–"),
+    el("td",{},n(x.close)),el("td",{class:cl(x.d)},sg(x.d)),
+    el("td",{},a?n(x.ref):"–"),el("td",{},a?n(x.stop):"–"),el("td",{},a?n(x.risk,1):"–")])});
+  return el("table",{},[el("thead",{},head),el("tbody",{},rows)]);
+}
+
+function rotation(app){
+  let rows=D.sectors||[];
+  app.append(bar(["All",...new Set(rows.map(r=>r.category).filter(Boolean))],cat,v=>cat=v));
+  app.append(bar(["All","LEADING","STRENGTHENING","WEAKENING","WEAKEST"],st,v=>st=v,c=>c==="All"?"All states":c[0]+c.slice(1).toLowerCase()));
+  rows=rows.filter(r=>(cat==="All"||r.category===cat)&&(st==="All"||r.status===st));
+  rows.sort((a,b)=>{const x=a[sortK],y=b[sortK];return typeof x==="string"?sortDir*x.localeCompare(y):sortDir*((x??-1e9)-(y??-1e9))});
+  const cols=[["name","Group"],["d","D %"],["w","W %"],["m","M %"],["q","Q %"],["m_chg","M chg"],["score","Score"],["status","State"]];
+  const head=el("tr",{},cols.map(([k,l])=>{const th=el("th",{},l+(k===sortK?(sortDir<0?" ▾":" ▴"):""));th.onclick=()=>{if(sortK===k)sortDir*=-1;else{sortK=k;sortDir=k==="name"?1:-1}render()};return th}));
+  const body=[];
+  rows.forEach(r=>{
+    const list=S?S.stocks.filter(x=>inGrp(x,r.name)):[],isOpen=open.has(r.name);
+    const tr=el("tr",{class:"grp"},[
+      el("td",{},[(isOpen?"▾ ":"▸ ")+r.name,el("small",{},[r.category||"",r.close!=null?" · "+n(r.close):"",S?" · "+list.length+" stocks":""].join(""))]),
+      ...["d","w","m","q","m_chg"].map(k=>el("td",{class:cl(r[k])},sg(r[k]))),el("td",{},n(r.score,1)),
+      el("td",{},el("span",{class:"tag",style:"color:"+(COL[r.status]||"inherit")},r.status||"–"))]);
+    tr.onclick=()=>{isOpen?open.delete(r.name):open.add(r.name);render()};body.push(tr);
+    if(isOpen){
+      const f=list.filter(pass).sort((a,b)=>b.rs-a.rs);
+      body.push(el("tr",{},el("td",{class:"inner",colspan:8},!S?el("p",{class:"note",style:"padding:0 12px"},"stocks.json not found yet."):
+        f.length?el("div",{class:"wrap"},stockTable(f,false)):el("p",{class:"note",style:"padding:0 12px"},"No stocks match the current RS and setup filters."))));
+    }
+  });
+  app.append(el("div",{class:"wrap"},el("table",{},[el("thead",{},head),el("tbody",{},body)])));
+  app.append(el("p",{class:"note"},"Tap a group to open its stocks, tap a stock to open its TradingView chart. Tap a column heading to sort. M chg is the change in monthly return versus the month before."));
+  const all=(D.sectors||[]).filter(r=>r.m!=null&&r.m_chg!=null);
+  if(all.length){app.append(el("h2",{},"Leadership and momentum"),quad(all))}
+}
+
+function stocks(app){
+  if(!S){app.append(el("p",{class:"note"},"stocks.json not found yet. Run the GitHub Actions workflow once."));return}
+  const cats={};(D.sectors||[]).forEach(r=>cats[r.name]=r.category);
+  const names=[...new Set(S.stocks.flatMap(x=>x.groups))].sort();
+  const sel=el("select",{},[el("option",{value:"All"},"All groups")]);
+  ["Sector","Theme"].forEach(c=>{const og=el("optgroup",{label:c});names.filter(g=>cats[g]===c).forEach(g=>og.append(el("option",{value:g},g)));if(og.children.length)sel.append(og)});
+  names.filter(g=>!cats[g]).forEach(g=>sel.append(el("option",{value:g},g)));
+  sel.value=grp;
+  const inp=el("input",{placeholder:"Search symbol",value:q}),info=el("p",{class:"note"}),box=el("div",{class:"wrap"});
+  function draw(){
+    const l=S.stocks.filter(x=>pass(x)&&(grp==="All"||inGrp(x,grp)));
+    l.sort((a,b)=>{const x=a[sS],y=b[sS];return typeof x==="string"?dS*x.localeCompare(y):dS*((x??-1e9)-(y??-1e9))});
+    info.textContent=l.length+" of "+S.stocks.length+" stocks";box.replaceChildren(stockTable(l,true));
+  }
+  sel.onchange=()=>{grp=sel.value;draw()};inp.oninput=()=>{q=inp.value.trim();draw()};
+  app.append(el("div",{class:"tools"},[sel,inp]),info,box);draw();
+  app.append(el("p",{class:"note"},"RS is a 1 to 99 rank of 3, 6, 9 and 12 month return versus Nifty 500, within the stocks tracked here. Score is a technical measure (RS, trend, closeness to 52 week high, volume), not a win probability. Ref and Stop are technical levels for research, not orders."));
 }
 
 function render(){
   const app=document.getElementById("app");app.replaceChildren();
   if(!D)return;
-  app.append(hero()||"");
-  const sn=snap();if(sn)app.append(sn);
-  let rows=D.sectors||[];
-  const cats=["All",...new Set(rows.map(r=>r.category).filter(Boolean))];
-  const sts=["All","LEADING","STRENGTHENING","WEAKENING","WEAKEST"];
-  app.append(el("h2",{},"Sector and theme rotation"));
-  const tools=el("div",{class:"tools"});
-  cats.forEach(c=>{const b=el("button",{class:"chip"+(c===cat?" on":"")},c);b.onclick=()=>{cat=c;render()};tools.append(b)});
-  app.append(tools);
-  const t2=el("div",{class:"tools"});
-  sts.forEach(c=>{const b=el("button",{class:"chip"+(c===st?" on":"")},c==="All"?"All states":c.charAt(0)+c.slice(1).toLowerCase());b.onclick=()=>{st=c;render()};t2.append(b)});
-  app.append(t2);
-  rows=rows.filter(r=>(cat==="All"||r.category===cat)&&(st==="All"||r.status===st));
-  rows.sort((a,b)=>{const x=a[sortK],y=b[sortK];return typeof x==="string"?sortDir*x.localeCompare(y):sortDir*((x??-1e9)-(y??-1e9))});
-  const cols=[["name","Group"],["d","D %"],["w","W %"],["m","M %"],["q","Q %"],["m_chg","M chg"],["score","Score"],["status","State"]];
-  const head=el("tr",{},cols.map(([k,l])=>{const th=el("th",{},l+(k===sortK?(sortDir<0?" ▾":" ▴"):""));th.onclick=()=>{if(sortK===k)sortDir*=-1;else{sortK=k;sortDir=k==="name"?1:-1}render()};return th}));
-  const body=rows.map(r=>el("tr",{},[
-    el("td",{},[r.name,el("small",{},[r.category||"",r.close!=null?" · "+n(r.close):""].join(""))]),
-    ...["d","w","m","q","m_chg"].map(k=>el("td",{class:cl(r[k])},sg(r[k]))),
-    el("td",{},n(r.score,1)),
-    el("td",{},el("span",{class:"tag",style:"color:"+(COL[r.status]||"inherit")},r.status||"–"))]));
-  app.append(el("div",{class:"wrap"},el("table",{},[el("thead",{},head),el("tbody",{},body)])));
-  app.append(el("p",{class:"note"},"Tap a column heading to sort. D, W, M, Q are returns over day, week, month and quarter. M chg is the change in monthly return versus the month before."));
-  const all=(D.sectors||[]).filter(r=>r.m!=null&&r.m_chg!=null);
-  if(all.length){app.append(el("h2",{},"Leadership and momentum"));app.append(quad(all));
-    app.append(el("p",{class:"note"},"Right means stronger 1-month return, up means momentum is improving. Research view only, not a trade instruction."))}
+  app.append(hero()||"");const sn=snap();if(sn)app.append(sn);
+  const t=el("div",{class:"tools tabs"});
+  [["rot","Rotation"],["stk","Stocks"]].forEach(([k,l])=>t.append(chip(l,k===tab,()=>{tab=k;q="";render()})));
+  app.append(t,bar(RSF,minRS,v=>minRS=v,v=>v?"RS "+v+"+":"All RS"),bar(SETF,setupF,v=>setupF=v,v=>v==="All"?"All setups":v));
+  tab==="rot"?rotation(app):stocks(app);
 }
-load();
-setInterval(load,5*60*1000);
+load();setInterval(load,5*60*1000);
 </script>
 </body>
 </html>
