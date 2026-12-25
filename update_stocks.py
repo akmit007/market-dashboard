@@ -8,20 +8,112 @@ import pandas as pd
 import yfinance as yf
 
 # Edit freely. Keys must match the group names in data.json. Symbols are NSE symbols.
-GROUPS = {
+GROUPS = {  # Sectors
  "Bank": ["HDFCBANK","ICICIBANK","SBIN","KOTAKBANK","AXISBANK","INDUSINDBK","BANKBARODA","PNB","CANBK","FEDERALBNK","IDFCFIRSTB","AUBANK","BANDHANBNK"],
  "Pharma": ["SUNPHARMA","DRREDDY","CIPLA","DIVISLAB","LUPIN","ZYDUSLIFE","AUROPHARMA","TORNTPHARM","ALKEM","MANKIND","GLENMARK","BIOCON","LAURUSLABS"],
- "IT": ["TCS","INFY","HCLTECH","WIPRO","TECHM","LTIM","PERSISTENT","COFORGE","MPHASIS","OFSS","CYIENT","KPITTECH"],
+ "IT": ["TCS","INFY","HCLTECH","WIPRO","TECHM","PERSISTENT","COFORGE","MPHASIS","OFSS","CYIENT","KPITTECH","TATAELXSI","LTTS","SONATSOFTW"],
  "FMCG": ["HINDUNILVR","ITC","NESTLEIND","BRITANNIA","DABUR","MARICO","GODREJCP","COLPAL","TATACONSUM","VBL","EMAMILTD"],
- "Auto": ["MARUTI","M&M","BAJAJ-AUTO","EICHERMOT","HEROMOTOCO","TVSMOTOR","ASHOKLEY","BOSCHLTD","MRF","BALKRISIND","MOTHERSON","UNOMINDA","SONACOMS"],
- "Realty": ["DLF","GODREJPROP","OBEROIRLTY","PRESTIGE","PHOENIXLTD","LODHA","BRIGADE"],
+ "Auto": ["MARUTI","M&M","BAJAJ-AUTO","EICHERMOT","HEROMOTOCO","TVSMOTOR","ASHOKLEY","ESCORTS","FORCEMOT"],
+ "Realty": ["DLF","GODREJPROP","OBEROIRLTY","PRESTIGE","PHOENIXLTD","LODHA","BRIGADE","SOBHA","ANANTRAJ"],
  "Energy": ["RELIANCE","ONGC","NTPC","POWERGRID","COALINDIA","IOC","BPCL","GAIL","TATAPOWER","ADANIGREEN","HINDPETRO","OIL","PETRONET"],
+ "Metal": ["TATASTEEL","JSWSTEEL","HINDALCO","VEDL","JINDALSTEL","SAIL","NMDC","NATIONALUM","APLAPOLLO","HINDZINC","JSL"],
+ "NBFC": ["BAJFINANCE","BAJAJFINSV","CHOLAFIN","SHRIRAMFIN","MUTHOOTFIN","MANAPPURAM","POONAWALLA","M&MFIN","SBICARD","ABCAPITAL","LTF","JIOFIN","CREDITACC","PFC","RECLTD","IREDA"],
+ "Insurance": ["SBILIFE","HDFCLIFE","ICICIPRULI","ICICIGI","LICI","STARHEALTH","NIACL","GICRE","NIVABUPA"],
+ "Capital Markets": ["BSE","CDSL","ANGELONE","MCX","HDFCAMC","NAM-INDIA","CAMS","KFINTECH","360ONE","NUVAMA","IEX","MOTILALOFS","UTIAMC","ABSLAMC"],
+ "Hospitals": ["APOLLOHOSP","MAXHEALTH","FORTIS","MEDANTA","KIMS","RAINBOW","NH","ASTERDM","JLHL","SHALBY"],
+ "Capital Goods": ["ABB","SIEMENS","CUMMINSIND","BHEL","THERMAX","HONAUT","GRINDWELL","AIAENG","ELGIEQUIP","TIMKEN","SKFINDIA","SCHAEFFLER","KIRLOSENG","TRITURBINE","CGPOWER","POLYCAB","KEI","HAVELLS","TITAGARH","JYOTICNC","LMW","ISGEC"],
+ "Cement": ["ULTRACEMCO","SHREECEM","AMBUJACEM","ACC","DALBHARAT","JKCEMENT","RAMCOCEM","JKLAKSHMI","NUVOCO","STARCEMENT","BIRLACORPN"],
+ "Power": ["NTPC","POWERGRID","TATAPOWER","ADANIPOWER","JSWENERGY","NHPC","SJVN","TORNTPOWER","CESC","NLCINDIA","ADANIENSOL"],
+ "Telecom": ["BHARTIARTL","IDEA","INDUSTOWER","TATACOMM","HFCL","TEJASNET","ITI","RAILTEL"],
+ "Media": ["SUNTV","ZEEL","PVRINOX","NETWORK18","SAREGAMA","TIPSMUSIC"],
+ "Textiles": ["PAGEIND","KPRMILL","WELSPUNLIV","TRIDENT","VTL","GOKEX","RAYMOND","ARVIND"],
+ "Chemicals": ["PIDILITIND","SRF","DEEPAKNTR","AARTIIND","ATUL","NAVINFLUOR","TATACHEM","FINEORG","GALAXYSURF","CLEAN","VINATIORGA","ALKYLAMINE","ANURAS","BALAMINES"],
+ "Consumer Durables": ["VOLTAS","BLUESTARCO","HAVELLS","CROMPTON","DIXON","WHIRLPOOL","AMBER","KAJARIACER","CERA","BATAINDIA","RELAXO","VGUARD","SYMPHONY"],
+ "Retail": ["DMART","TRENT","ABFRL","VMART","SHOPERSTOP","ETERNAL","SWIGGY","NYKAA","FIRSTCRY","VEDANT"],
+ "Tourism & Hotels": ["INDHOTEL","EIHOTEL","LEMONTREE","CHALET","IRCTC","INDIGO","THOMASCOOK","EASEMYTRIP","SAMHI"],
+ "Logistics": ["CONCOR","DELHIVERY","BLUEDART","TCI","GATEWAY","ALLCARGO","MAHLOG","VRLLOG","TRANSPORTCORP"],
+ "Paper & Packaging": ["JKPAPER","WSTCSTPAPR","TNPL","HUHTAMAKI","UFLEX","COSMOFIRST","MOLDTKPAC"],
+ "Auto Ancillary": ["BOSCHLTD","MOTHERSON","SONACOMS","UNOMINDA","ENDURANCE","SUNDRMFAST","SCHAEFFLER","CRAFTSMAN","TIINDIA","SUPRAJIT","RKFORGE","BHARATFORG","CIEINDIA","GABRIEL","MINDACORP","SANSERA","BELRISE","JAMNAAUTO"],
+ "Tyres": ["MRF","APOLLOTYRE","CEATLTD","JKTYRE","BALKRISIND"],
+ "Housing Finance": ["LICHSGFIN","PNBHOUSING","CANFINHOME","AAVAS","HOMEFIRST","APTUS","REPCOHOME","AADHARHFC","HUDCO"],
+ "PSU Banks": ["SBIN","BANKBARODA","PNB","CANBK","UNIONBANK","BANKINDIA","INDIANB","IOB","CENTRALBK","UCOBANK","MAHABANK","PSB"],
+ "Private Banks": ["HDFCBANK","ICICIBANK","KOTAKBANK","AXISBANK","INDUSINDBK","FEDERALBNK","IDFCFIRSTB","RBLBANK","BANDHANBNK","YESBANK","AUBANK","CSBBANK","DCBBANK","KARURVYSYA","CUB","TMB","SOUTHBANK"],
+ "Steel": ["TATASTEEL","JSWSTEEL","JINDALSTEL","SAIL","JSL","APLAPOLLO","RATNAMANI","WELCORP","LLOYDSME","JINDALSAW"],
+ "Non-Ferrous & Mining": ["HINDALCO","VEDL","NATIONALUM","HINDZINC","HINDCOPPER","NMDC","MOIL","GMDCLTD"],
+ "Oil & Gas": ["RELIANCE","ONGC","OIL","IOC","BPCL","HINDPETRO","GAIL","PETRONET","IGL","MGL","GUJGASLTD","ATGL","GSPL","CASTROLIND","MRPL","CHENNPETRO"],
+ "Agrochem & Fertilizers": ["UPL","PIIND","DHANUKA","SUMICHEM","RALLIS","BAYERCROP","COROMANDEL","CHAMBLFERT","DEEPAKFERT","GNFC","RCF","NFL","FACT","PARADEEP","GSFC"],
+ "Sugar & Ethanol": ["BALRAMCHIN","TRIVENI","DALMIASUG","EIDPARRY","PRAJIND","DHAMPURSUG","AVADHSUGAR","RENUKA"],
+ "Jewellery": ["TITAN","KALYANKJIL","SENCO","THANGAMAYL","PCJEWELLER"],
+ "QSR & Restaurants": ["JUBLFOOD","DEVYANI","WESTLIFE","SAPPHIRE","BARBEQUE","RBA"],
+ "Paints & Building Materials": ["ASIANPAINT","BERGEPAINT","KANSAINER","INDIGOPNTS","AKZOINDIA","CENTURYPLY","ASTRAL","SUPREMEIND","FINOLEXIND","PRINCEPIPE","CERA","KAJARIACER","SOMANYCERA"],
+}
+THEMES = {  # Themes
  "PSE": ["NTPC","POWERGRID","ONGC","COALINDIA","BEL","HAL","IOC","GAIL","SAIL","RVNL","IRCTC","NMDC","PFC","RECLTD","NHPC"],
  "MNC": ["NESTLEIND","HINDUNILVR","ABB","SIEMENS","BOSCHLTD","COLPAL","PGHH","GILLETTE","SANOFI","CUMMINSIND","SKFINDIA","WHIRLPOOL"],
  "Infra": ["LT","ADANIPORTS","ULTRACEMCO","SHREECEM","AMBUJACEM","KEC","NCC","IRB","RVNL","CONCOR","GMRAIRPORT"],
  "Consumption": ["HINDUNILVR","ITC","TITAN","TRENT","DMART","ASIANPAINT","BAJAJ-AUTO","MARUTI","M&M","NESTLEIND","BRITANNIA","JUBLFOOD","DABUR","PAGEIND","VBL"],
- "Metal": ["TATASTEEL","JSWSTEEL","HINDALCO","VEDL","JINDALSTEL","SAIL","NMDC","NATIONALUM","APLAPOLLO","HINDZINC","JSL"],
+ "Defence": ["HAL","BEL","BDL","MAZDOCK","COCHINSHIP","GRSE","BEML","SOLARINDS","DATAPATTNS","ZENTEC","PARAS","MTARTECH","ASTRAMICRO","APOLLO","IDEAFORGE","AVANTEL","MIDHANI","BHARATFORG","CENTUM"],
+ "Railways": ["RVNL","IRCON","IRFC","RAILTEL","TITAGARH","JWL","TEXRAIL","BEML","IRCTC","CONCOR","RITES"],
+ "Renewable & Solar": ["SUZLON","INOXWIND","WAAREEENER","PREMIERENE","ADANIGREEN","NTPCGREEN","KPIGREEN","SWSOLAR","IREDA","ACMESOLAR","JSWENERGY","TATAPOWER"],
+ "EV & Mobility": ["OLECTRA","OLAELEC","EXIDEIND","TVSMOTOR","M&M","UNOMINDA","SONACOMS","JBMA"],
+ "Electronics Manufacturing": ["DIXON","KAYNES","SYRMA","AVALON","CYIENTDLM","AMBER","PGEL","HBLENGINE"],
+ "Transformers & T&D": ["POWERINDIA","CGPOWER","TRIL","VOLTAMP","SHILCTECH","INDOTECH","GVT&D","KEC"],
+ "Cables & Wires": ["POLYCAB","KEI","FINCABLES","RRKABEL","UNIVCABLES","STLTECH"],
+ "Grid EPC & Towers": ["KEC","KPIL","SKIPPER","TECHNOE","GENUSPOWER"],
+ "Shipbuilding": ["COCHINSHIP","MAZDOCK","GRSE","SWANDEF"],
+ "Water & Environment": ["WABAG","IONEXCHANG","EMSLIMITED","PRAJIND","THERMAX"],
+ "Data Centres & AI": ["NETWEB","ANANTRAJ","E2E","RAILTEL","TATACOMM","STLTECH","HFCL","TEJASNET","TATAELXSI"],
+ "New Age Internet": ["ETERNAL","SWIGGY","NYKAA","PAYTM","POLICYBZR","NAUKRI","INDIAMART","MAPMYINDIA","CARTRADE","FIRSTCRY"],
 }
+SUBSECTORS = {  # name: (parent sector, symbols)
+ "IT Services": ("IT", ["TCS","INFY","HCLTECH","WIPRO","TECHM"]),
+ "Mid-cap IT Services": ("IT", ["PERSISTENT","COFORGE","MPHASIS","SONATSOFTW","ZENSARTECH","BSOFT","MASTEK","BSOFT","ECLERX","BIRLASOFT"]),
+ "Engineering R&D Services": ("IT", ["LTTS","KPITTECH","TATAELXSI","CYIENT"]),
+ "Software Products": ("IT", ["OFSS","INTELLECT","NEWGEN","TANLA","ROUTE","RATEGAIN","LATENTVIEW","MAPMYINDIA"]),
+ "Large Formulations": ("Pharma", ["SUNPHARMA","DRREDDY","CIPLA","LUPIN","ZYDUSLIFE","TORNTPHARM","ALKEM","MANKIND","AUROPHARMA","GLENMARK"]),
+ "API & CDMO": ("Pharma", ["DIVISLAB","LAURUSLABS","SYNGENE","GRANULES","SUVENPHAR","NEULANDLAB","SEQUENT","JUBLPHARMA"]),
+ "Diagnostics": ("Pharma", ["LALPATHLAB","METROPOLIS","THYROCARE","VIJAYA","KRSNAA"]),
+ "Mid-cap Formulations": ("Pharma", ["AJANTPHARM","ERIS","IPCALAB","NATCOPHARM","JBCHEPHARM","ALEMBICLTD","GLAXO","PFIZER","ABBOTINDIA","SANOFI","MARKSANS","WOCKPHARMA"]),
+ "Large Private Banks": ("Bank", ["HDFCBANK","ICICIBANK","KOTAKBANK","AXISBANK","INDUSINDBK"]),
+ "Mid-size Private Banks": ("Bank", ["FEDERALBNK","IDFCFIRSTB","RBLBANK","BANDHANBNK","YESBANK"]),
+ "Small Finance Banks": ("Bank", ["AUBANK","UJJIVANSFB","EQUITASBNK","CAPITALSFB","JSFB","ESAFSFB","SURYODAY"]),
+ "Regional Banks": ("Bank", ["CSBBANK","DCBBANK","KARURVYSYA","CUB","TMB","SOUTHBANK","J&KBANK","KTKBANK"]),
+ "Two Wheelers": ("Auto", ["BAJAJ-AUTO","EICHERMOT","HEROMOTOCO","TVSMOTOR"]),
+ "Passenger Vehicles": ("Auto", ["MARUTI","M&M","HYUNDAI"]),
+ "Commercial Vehicles & Tractors": ("Auto", ["ASHOKLEY","ESCORTS","FORCEMOT","SMLISUZU"]),
+ "Packaged Foods": ("FMCG", ["NESTLEIND","BRITANNIA","TATACONSUM","VBL","BIKAJI","HATSUN","PATANJALI","AWL"]),
+ "Home & Personal Care": ("FMCG", ["HINDUNILVR","DABUR","GODREJCP","COLPAL","EMAMILTD","MARICO","JYOTHYLAB","BAJAJCON","GILLETTE","PGHH"]),
+ "Tobacco & Liquor": ("FMCG", ["ITC","GODFRYPHLP","VSTIND","RADICO","UNITDSPR","UBL","TILAKNAGAR","SULA"]),
+ "Electricals & Cables": ("Capital Goods", ["POLYCAB","KEI","HAVELLS","FINCABLES","RRKABEL","UNIVCABLES"]),
+ "Industrial Machinery": ("Capital Goods", ["CUMMINSIND","THERMAX","GRINDWELL","AIAENG","ELGIEQUIP","KIRLOSENG","TRITURBINE","ISGEC","LMW","KSB"]),
+ "Bearings": ("Capital Goods", ["TIMKEN","SKFINDIA","SCHAEFFLER","NRBBEARING"]),
+ "Heavy Electricals": ("Capital Goods", ["BHEL","SIEMENS","ABB","GVT&D","TRIL","CGPOWER","POWERINDIA"]),
+ "Vehicle & Consumer Finance": ("NBFC", ["BAJFINANCE","CHOLAFIN","SHRIRAMFIN","M&MFIN","SBICARD","POONAWALLA","ABCAPITAL","LTF"]),
+ "Gold Loan & Microfinance": ("NBFC", ["MUTHOOTFIN","MANAPPURAM","CREDITACC","SPANDANA","IIFL","FUSION"]),
+ "Infra Finance": ("NBFC", ["PFC","RECLTD","IREDA","IRFC","HUDCO"]),
+ "Life Insurance": ("Insurance", ["SBILIFE","HDFCLIFE","ICICIPRULI","LICI"]),
+ "General & Health Insurance": ("Insurance", ["ICICIGI","STARHEALTH","NIACL","GICRE","NIVABUPA"]),
+ "Brokers & Exchanges": ("Capital Markets", ["BSE","MCX","CDSL","ANGELONE","MOTILALOFS","IEX","360ONE","NUVAMA"]),
+ "AMC & Registrars": ("Capital Markets", ["HDFCAMC","NAM-INDIA","UTIAMC","ABSLAMC","CAMS","KFINTECH"]),
+ "Specialty Chemicals": ("Chemicals", ["SRF","DEEPAKNTR","AARTIIND","ATUL","NAVINFLUOR","FINEORG","GALAXYSURF","CLEAN","VINATIORGA","ALKYLAMINE","ANURAS"]),
+ "Commodity Chemicals": ("Chemicals", ["TATACHEM","GNFC","GUJALKALI","GHCL","CHEMPLASTS","NOCIL"]),
+ "Residential Developers": ("Realty", ["DLF","GODREJPROP","OBEROIRLTY","PRESTIGE","LODHA","BRIGADE","SOBHA","SUNTECK","MAHLIFE","KOLTEPATIL"]),
+ "Refining & Marketing": ("Energy", ["RELIANCE","IOC","BPCL","HINDPETRO","MRPL","CHENNPETRO"]),
+ "Upstream Oil & Gas": ("Energy", ["ONGC","OIL"]),
+ "Gas Distribution": ("Energy", ["GAIL","IGL","MGL","GUJGASLTD","ATGL","PETRONET","GSPL"]),
+ "Power Generation": ("Power", ["NTPC","TATAPOWER","ADANIPOWER","JSWENERGY","NHPC","SJVN","NLCINDIA"]),
+ "Power Transmission & Distribution": ("Power", ["POWERGRID","CESC","ADANIENSOL","TORNTPOWER"]),
+ "Cooling & Appliances": ("Consumer Durables", ["VOLTAS","BLUESTARCO","WHIRLPOOL","SYMPHONY","HAVELLS","CROMPTON"]),
+ "Footwear": ("Consumer Durables", ["BATAINDIA","RELAXO","CAMPUS","LIBERTSHOE","METROBRAND"]),
+ "Apparel & Lifestyle Retail": ("Retail", ["TRENT","ABFRL","VMART","VEDANT","SHOPERSTOP","METROBRAND"]),
+ "E-commerce": ("Retail", ["ETERNAL","SWIGGY","NYKAA","FIRSTCRY"]),
+}
+SUB_MEMBERS = {k: v[1] for k, v in SUBSECTORS.items()}
+PARENT = {k: v[0] for k, v in SUBSECTORS.items()}
+ALL_GROUPS = {**GROUPS, **THEMES, **SUB_MEMBERS}
+KIND = {**{g: "Sector" for g in GROUPS}, **{g: "Theme" for g in THEMES}, **{g: "Sub-sector" for g in SUB_MEMBERS}}
+INDUSTRY_URL = "https://www.niftyindices.com/IndexConstituent/ind_niftytotalmarket_list.csv"
+CLASS_CACHE = "class_cache.json"
 BENCH = ["^CRSLDX", "^NSEI"]
 warnings.filterwarnings("ignore")
 EQUITY_URLS = ["https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv",
@@ -99,7 +191,8 @@ def analyze(sym, df, bench):
     rest = 25 * k / 4 + prox + 15 * min(max((vt - 0.8) / 0.7, 0), 1)
     return {"s": sym, "rs_raw": num / den, "_rest": rest, "close": round(close, 2),
             "d": round((ret(c, 1) or 0) * 100, 2), "w": round((ret(c, 5) or 0) * 100, 2),
-            "m": round((ret(c, 21) or 0) * 100, 2), "setup": setup,
+            "m": round((ret(c, 21) or 0) * 100, 2), "q": round((ret(c, 63) or 0) * 100, 2),
+            "a50": int(close > E50), "setup": setup,
             "ref": round(ref, 2), "stop": round(stop, 2), "risk": round((ref - stop) / ref * 100, 1),
             "volx": round(volx, 2), "from_high": round((close / hi52 - 1) * 100, 1)}
 
@@ -153,8 +246,43 @@ def load_cache():
         return {}
 
 
+def load_industries():
+    try:
+        req = urllib.request.Request(INDUSTRY_URL, headers={"User-Agent": "Mozilla/5.0"})
+        txt = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "ignore")
+        df = pd.read_csv(io.StringIO(txt))
+        df.columns = [c.strip() for c in df.columns]
+        return {str(a).strip(): str(b).strip() for a, b in zip(df["Symbol"], df["Industry"])}
+    except Exception as e:
+        print("industry list failed:", e)
+        return {}
+
+
+def yahoo_industry(sym, deadline):
+    if time.time() > deadline:
+        return None
+    try:
+        i = yf.Ticker(sym + ".NS").info
+        name = i.get("industry") or i.get("sector")
+        return str(name) if name else None
+    except Exception:
+        return None
+
+
+def load_json(path):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def med(vals):
+    return round(float(np.median(vals)), 1)
+
+
 def main():
-    grouped = {s for g in GROUPS.values() for s in g}
+    grouped = {s for g in ALL_GROUPS.values() for s in g}
     universe = load_universe()
     if universe is None:
         print("NSE list unavailable, using the group stocks only")
@@ -219,10 +347,45 @@ def main():
         r["rs"] = int(round(p))
         r["score"] = int(round(0.4 * r["rs"] + r.pop("_rest")))
         r.pop("rs_raw")
-        r["groups"] = [g for g, lst in GROUPS.items() if r["s"] in lst] or ["Unclassified"]
+        r["groups"] = [g for g, lst in ALL_GROUPS.items() if r["s"] in lst]
+    industries = load_industries()
+    for r in rows:
+        ind = industries.get(r["s"])
+        if ind and ind not in r["groups"]:
+            r["groups"].append(ind); KIND.setdefault(ind, "Industry")
+    ycache = load_json(CLASS_CACHE)
+    todo = [r["s"] for r in sorted(rows, key=lambda x: bool(x["groups"])) if r["s"] not in ycache]
+    if todo:
+        deadline = time.time() + 10 * 60
+        with ThreadPoolExecutor(2) as ex:
+            for sym, name in zip(todo, ex.map(lambda x: yahoo_industry(x, deadline), todo)):
+                if name:
+                    ycache[sym] = name
+        with open(CLASS_CACHE, "w") as f:
+            json.dump(ycache, f, separators=(",", ":"))
+    for r in rows:
+        y = ycache.get(r["s"])
+        if y and y not in r["groups"]:
+            r["groups"].append(y); KIND.setdefault(y, "Industry")
+        if not r["groups"]:
+            r["groups"] = ["Unclassified"]
+    members = {}
+    for r in rows:
+        for g in r["groups"]:
+            members.setdefault(g, []).append(r)
+    summary = []
+    for g, lst in members.items():
+        if len(lst) < 3 or g == "Unclassified":
+            continue
+        summary.append({"name": g, "kind": KIND.get(g, "Industry"), "parent": PARENT.get(g, ""), "n": len(lst),
+                        "rs": int(round(med([x["rs"] for x in lst]))), "d": med([x["d"] for x in lst]),
+                        "w": med([x["w"] for x in lst]), "m": med([x["m"] for x in lst]), "q": med([x["q"] for x in lst]),
+                        "above50": round(100 * float(np.mean([x["a50"] for x in lst]))),
+                        "setups": sum(x["setup"] in ACTIVE for x in lst)})
+    summary.sort(key=lambda x: -x["rs"])
     now = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y %H:%M IST")
     with open("stocks.json", "w", encoding="utf-8") as f:
-        json.dump({"last_updated": now, "universe": len(rows), "scanned": len(symbols), "min_mcap_cr": MIN_MCAP_CR, "mcap_missing": len(cands) - got,
+        json.dump({"last_updated": now, "universe": len(rows), "scanned": len(symbols), "min_mcap_cr": MIN_MCAP_CR, "mcap_missing": len(cands) - got, "groups_summary": summary,
                    "stocks": rows}, f, ensure_ascii=False, separators=(",", ":"))
     print("wrote", len(rows), "stocks")
 
