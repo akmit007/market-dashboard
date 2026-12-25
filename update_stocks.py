@@ -1,5 +1,6 @@
 """Stock scanner for Market Command Centre (created by Amit). Writes stocks.json."""
-import json, time
+import io, json, time, urllib.request, warnings
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import numpy as np
@@ -22,13 +23,18 @@ GROUPS = {
  "Metal": ["TATASTEEL","JSWSTEEL","HINDALCO","VEDL","JINDALSTEL","SAIL","NMDC","NATIONALUM","APLAPOLLO","HINDZINC","JSL"],
 }
 BENCH = ["^CRSLDX", "^NSEI"]
+warnings.filterwarnings("ignore")
+EQUITY_URLS = ["https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv",
+               "https://archives.nseindia.com/content/equities/EQUITY_L.csv"]
+MIN_MCAP_CR = 500        # market cap floor, in crore rupees
+MIN_TURNOVER_CR = 0.25   # skip stocks whose 50-day average daily traded value is below this (crore rupees)
 ACTIVE = ("Breakout", "Near breakout", "Pullback", "Early recovery")
 
 
 def download(tickers):
     out = {}
-    for i in range(0, len(tickers), 40):
-        batch, df = tickers[i:i + 40], None
+    for i in range(0, len(tickers), 100):
+        batch, df = tickers[i:i + 100], None
         for _ in range(3):
             try:
                 df = yf.download(batch, period="15mo", interval="1d", auto_adjust=True,
@@ -98,8 +104,40 @@ def analyze(sym, df, bench):
             "volx": round(volx, 2), "from_high": round((close / hi52 - 1) * 100, 1)}
 
 
+def load_universe():
+    for u in EQUITY_URLS:
+        try:
+            req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})
+            txt = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "ignore")
+            df = pd.read_csv(io.StringIO(txt))
+            df.columns = [c.strip() for c in df.columns]
+            df = df[df["SERIES"].str.strip().isin(["EQ", "BE"])]
+            syms = sorted(set(df["SYMBOL"].str.strip()))
+            if len(syms) > 1000:
+                return syms
+        except Exception as e:
+            print("universe failed:", u, e)
+    return None
+
+
+def mcap_cr(sym):
+    for _ in range(2):
+        try:
+            m = yf.Ticker(sym + ".NS").fast_info["market_cap"]
+            if m:
+                return float(m) / 1e7
+        except Exception:
+            time.sleep(1)
+    return None
+
+
 def main():
-    symbols = sorted({s for g in GROUPS.values() for s in g})
+    grouped = {s for g in GROUPS.values() for s in g}
+    universe = load_universe()
+    if universe is None:
+        print("NSE list unavailable, using the group stocks only")
+        universe = []
+    symbols = sorted(set(universe) | grouped)
     data = download([s + ".NS" for s in symbols])
     bench = None
     for b in BENCH:
@@ -111,12 +149,29 @@ def main():
             print("benchmark failed:", b, e)
     if bench is None:
         raise SystemExit("benchmark missing, keeping old stocks.json")
-    rows = []
+    cands = []
     for s in symbols:
         df = data.get(s + ".NS")
-        r = analyze(s, df, bench) if df is not None else None
-        if r: rows.append(r)
-        else: print("skipped:", s)
+        if df is None or len(df) < 130:
+            continue
+        turnover = float((df["Close"] * df["Volume"]).iloc[-50:].mean()) / 1e7
+        if turnover >= MIN_TURNOVER_CR:
+            cands.append(s)
+    print(len(symbols), "symbols,", len(data), "with price data,", len(cands), "after liquidity filter")
+    with ThreadPoolExecutor(6) as ex:
+        caps = dict(zip(cands, ex.map(mcap_cr, cands)))
+    got = sum(v is not None for v in caps.values())
+    print("market cap found for", got, "of", len(cands))
+    if not cands or got < 0.7 * len(cands):
+        raise SystemExit("market cap fetch mostly failed, keeping old stocks.json")
+    rows = []
+    for s in cands:
+        mc = caps[s]
+        if mc is None or mc < MIN_MCAP_CR:
+            continue
+        r = analyze(s, data[s + ".NS"], bench)
+        if r:
+            r["mcap"] = int(round(mc)); rows.append(r)
     if len(rows) < 20:
         raise SystemExit("too little data, keeping old stocks.json")
     pr = pd.Series([r["rs_raw"] for r in rows]).rank(pct=True) * 98 + 1
@@ -124,10 +179,11 @@ def main():
         r["rs"] = int(round(p))
         r["score"] = int(round(0.4 * r["rs"] + r.pop("_rest")))
         r.pop("rs_raw")
-        r["groups"] = [g for g, lst in GROUPS.items() if r["s"] in lst]
+        r["groups"] = [g for g, lst in GROUPS.items() if r["s"] in lst] or ["Unclassified"]
     now = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y %H:%M IST")
     with open("stocks.json", "w", encoding="utf-8") as f:
-        json.dump({"last_updated": now, "universe": len(rows), "stocks": rows}, f, ensure_ascii=False, separators=(",", ":"))
+        json.dump({"last_updated": now, "universe": len(rows), "scanned": len(symbols), "min_mcap_cr": MIN_MCAP_CR,
+                   "stocks": rows}, f, ensure_ascii=False, separators=(",", ":"))
     print("wrote", len(rows), "stocks")
 
 
