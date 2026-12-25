@@ -32,12 +32,4 @@ jobs:
         run: python update_stocks.py
 
       - name: Commit and push updated data
-        run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git add data.json
-          if [ -f stocks.json ]; then git add stocks.json; fi
-          if ! git diff --staged --quiet; then
-            git commit -m "Auto update market data"
-            git push
-          fi
+        run: | git config --global user.name "github-actions[bot]" git config --global user.email "github-actions[bot]@users.noreply.github.com" git add data.json if [ -f stocks.json ]; then git add stocks.json; fi if [ -f mcap_cache.json ]; then git add mcap_cache.json; fi if ! git diff --staged --quiet; then git commit -m "Auto update market data" git push fi
