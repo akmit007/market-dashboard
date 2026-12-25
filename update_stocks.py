@@ -120,15 +120,37 @@ def load_universe():
     return None
 
 
-def mcap_cr(sym):
-    for _ in range(2):
+CACHE_FILE = "mcap_cache.json"
+DEADLINE = time.time() + 25 * 60
+
+
+def mcap_inr(sym):
+    t = yf.Ticker(sym + ".NS")
+    for k in range(2):
+        if time.time() > DEADLINE:
+            return None
         try:
-            m = yf.Ticker(sym + ".NS").fast_info["market_cap"]
+            m = t.fast_info["market_cap"]
             if m:
-                return float(m) / 1e7
+                return float(m)
         except Exception:
-            time.sleep(1)
+            pass
+        try:
+            m = t.info.get("marketCap")
+            if m:
+                return float(m)
+        except Exception:
+            pass
+        time.sleep(1.5 * (k + 1))
     return None
+
+
+def load_cache():
+    try:
+        with open(CACHE_FILE) as f:
+            return json.load(f)
+    except Exception:
+        return {}
 
 
 def main():
@@ -158,12 +180,30 @@ def main():
         if turnover >= MIN_TURNOVER_CR:
             cands.append(s)
     print(len(symbols), "symbols,", len(data), "with price data,", len(cands), "after liquidity filter")
-    with ThreadPoolExecutor(6) as ex:
-        caps = dict(zip(cands, ex.map(mcap_cr, cands)))
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    cache = load_cache()
+    last = {s: float(data[s + ".NS"]["Close"].iloc[-1]) for s in cands}
+
+    def stale(s):
+        e = cache.get(s)
+        return e is None or (today - datetime.strptime(e[1], "%Y-%m-%d").date()).days > 30
+
+    for workers, pause in ((4, 0), (2, 30)):
+        todo = [s for s in cands if stale(s)]
+        if not todo:
+            break
+        time.sleep(pause)
+        with ThreadPoolExecutor(workers) as ex:
+            for s, m in zip(todo, ex.map(mcap_inr, todo)):
+                if m:
+                    cache[s] = [m / last[s], str(today)]
+    with open(CACHE_FILE, "w") as f:
+        json.dump(cache, f, separators=(",", ":"))
+    caps = {s: (cache[s][0] * last[s] / 1e7 if s in cache else None) for s in cands}
     got = sum(v is not None for v in caps.values())
-    print("market cap found for", got, "of", len(cands))
-    if not cands or got < 0.7 * len(cands):
-        raise SystemExit("market cap fetch mostly failed, keeping old stocks.json")
+    print("market cap known for", got, "of", len(cands))
+    if not cands or got < 0.75 * len(cands):
+        raise SystemExit("market cap coverage too low, progress saved, run again. Keeping old stocks.json")
     rows = []
     for s in cands:
         mc = caps[s]
@@ -182,7 +222,7 @@ def main():
         r["groups"] = [g for g, lst in GROUPS.items() if r["s"] in lst] or ["Unclassified"]
     now = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y %H:%M IST")
     with open("stocks.json", "w", encoding="utf-8") as f:
-        json.dump({"last_updated": now, "universe": len(rows), "scanned": len(symbols), "min_mcap_cr": MIN_MCAP_CR,
+        json.dump({"last_updated": now, "universe": len(rows), "scanned": len(symbols), "min_mcap_cr": MIN_MCAP_CR, "mcap_missing": len(cands) - got,
                    "stocks": rows}, f, ensure_ascii=False, separators=(",", ":"))
     print("wrote", len(rows), "stocks")
 
