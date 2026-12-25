@@ -56,7 +56,7 @@ svg text{font:10px "IBM Plex Sans",sans-serif;fill:var(--ink)}
 const COL={LEADING:"var(--lead)",STRENGTHENING:"var(--str)",WEAKENING:"var(--weak)",WEAKEST:"var(--worst)"};
 const ACT=["Breakout","Near breakout","Pullback","Early recovery"];
 const RSF=[0,60,70,80,90],SETF=["All",...ACT];
-let D=null,S=null,tab="rot",cat="All",st="All",sortK="score",sortDir=-1,minRS=0,setupF="All",grp="All",q="",sS="rs",dS=-1;
+let D=null,S=null,tab="rot",cat="All",st="All",sortK="score",sortDir=-1,minRS=0,setupF="All",grp="All",q="",sS="rs",dS=-1,lim=200;
 const open=new Set(),NS="http://www.w3.org/2000/svg";
 const el=(t,a={},c=[])=>{const e=document.createElement(t);for(const k in a)k==="class"?e.className=a[k]:e.setAttribute(k,a[k]);[].concat(c).forEach(x=>{if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)))});return e};
 const sv=(t,a={},c=[])=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);[].concat(c).forEach(x=>{if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)))});return e};
@@ -108,13 +108,13 @@ const pass=x=>x.rs>=minRS&&(setupF==="All"||x.setup===setupF)&&(!q||x.s.toLowerC
 const inGrp=(x,g)=>x.groups.some(y=>y.toLowerCase()===g.toLowerCase());
 
 function stockTable(list,flat){
-  const cols=[["s","Stock"],["rs","RS"],["score","Score"],["setup","Setup"],["close","Close"],["d","D %"],["ref","Ref"],["stop","Stop"],["risk","Risk %"]];
+  const cols=[["s","Stock"],["rs","RS"],["score","Score"],["setup","Setup"],["close","Close"],["mcap","MCap Cr"],["d","D %"],["ref","Ref"],["stop","Stop"],["risk","Risk %"]];
   const head=el("tr",{},cols.map(([k,l])=>{const th=el("th",{},l+(flat&&k===sS?(dS<0?" ▾":" ▴"):""));if(flat)th.onclick=()=>{if(sS===k)dS*=-1;else{sS=k;dS=k==="s"?1:-1}render()};return th}));
   const rows=list.map(x=>{const a=ACT.includes(x.setup);return el("tr",{},[
     el("td",{class:"sym"},[el("a",{href:tv(x.s),target:"_blank",rel:"noopener"},x.s),flat?el("small",{},x.groups.join(", ")):null]),
     el("td",{class:rsc(x.rs)},x.rs),el("td",{},x.score),
     el("td",{},a||x.setup==="Extended"?el("span",{class:"tag"},x.setup):"–"),
-    el("td",{},n(x.close)),el("td",{class:cl(x.d)},sg(x.d)),
+    el("td",{},n(x.close)),el("td",{},n(x.mcap,0)),el("td",{class:cl(x.d)},sg(x.d)),
     el("td",{},a?n(x.ref):"–"),el("td",{},a?n(x.stop):"–"),el("td",{},a?n(x.risk,1):"–")])});
   return el("table",{},[el("thead",{},head),el("tbody",{},rows)]);
 }
@@ -155,14 +155,16 @@ function stocks(app){
   ["Sector","Theme"].forEach(c=>{const og=el("optgroup",{label:c});names.filter(g=>cats[g]===c).forEach(g=>og.append(el("option",{value:g},g)));if(og.children.length)sel.append(og)});
   names.filter(g=>!cats[g]).forEach(g=>sel.append(el("option",{value:g},g)));
   sel.value=grp;
-  const inp=el("input",{placeholder:"Search symbol",value:q}),info=el("p",{class:"note"}),box=el("div",{class:"wrap"});
+  const inp=el("input",{placeholder:"Search symbol",value:q}),info=el("p",{class:"note"}),box=el("div",{class:"wrap"}),more=el("div",{class:"tools"});
   function draw(){
     const l=S.stocks.filter(x=>pass(x)&&(grp==="All"||inGrp(x,grp)));
     l.sort((a,b)=>{const x=a[sS],y=b[sS];return typeof x==="string"?dS*x.localeCompare(y):dS*((x??-1e9)-(y??-1e9))});
-    info.textContent=l.length+" of "+S.stocks.length+" stocks";box.replaceChildren(stockTable(l,true));
+    info.textContent=Math.min(lim,l.length)+" shown of "+l.length+" matching ("+S.stocks.length+" stocks tracked, market cap "+(S.min_mcap_cr||"")+" Cr and above)";
+    box.replaceChildren(stockTable(l.slice(0,lim),true));
+    more.replaceChildren(l.length>lim?chip("Show 200 more",false,()=>{lim+=200;draw()}):"");
   }
-  sel.onchange=()=>{grp=sel.value;draw()};inp.oninput=()=>{q=inp.value.trim();draw()};
-  app.append(el("div",{class:"tools"},[sel,inp]),info,box);draw();
+  sel.onchange=()=>{grp=sel.value;lim=200;draw()};inp.oninput=()=>{q=inp.value.trim();lim=200;draw()};
+  app.append(el("div",{class:"tools"},[sel,inp]),info,box,more);draw();
   app.append(el("p",{class:"note"},"RS is a 1 to 99 rank of 3, 6, 9 and 12 month return versus Nifty 500, within the stocks tracked here. Score is a technical measure (RS, trend, closeness to 52 week high, volume), not a win probability. Ref and Stop are technical levels for research, not orders."));
 }
 
