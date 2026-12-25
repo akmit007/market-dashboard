@@ -159,7 +159,7 @@ function stocks(app){
   function draw(){
     const l=S.stocks.filter(x=>pass(x)&&(grp==="All"||inGrp(x,grp)));
     l.sort((a,b)=>{const x=a[sS],y=b[sS];return typeof x==="string"?dS*x.localeCompare(y):dS*((x??-1e9)-(y??-1e9))});
-    info.textContent=Math.min(lim,l.length)+" shown of "+l.length+" matching ("+S.stocks.length+" stocks tracked, market cap "+(S.min_mcap_cr||"")+" Cr and above)";
+    info.textContent=Math.min(lim,l.length)+" shown of "+l.length+" matching ("+S.stocks.length+" stocks tracked, market cap "+(S.min_mcap_cr||"")+" Cr and above"+(S.mcap_missing?", "+S.mcap_missing+" skipped: market cap unavailable":"")+")";
     box.replaceChildren(stockTable(l.slice(0,lim),true));
     more.replaceChildren(l.length>lim?chip("Show 200 more",false,()=>{lim+=200;draw()}):"");
   }
