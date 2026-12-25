@@ -166,13 +166,28 @@ function stocks(app){
   app.append(el("p",{class:"note"},"RS is a 1 to 99 rank of 3, 6, 9 and 12 month return versus Nifty 500, within the stocks tracked here. Score is a technical measure (RS, trend, closeness to 52 week high, volume), not a win probability. Ref and Stop are technical levels for research, not orders."));
 }
 
+const QUERIES=[
+ {name:"Growth + PEG + near all-time high",q:"YOY Quarterly sales growth > 20 AND\nYOY Quarterly profit growth > YOY Quarterly sales growth AND\nPEG Ratio < 1.5 AND\nCurrent price > High price all time * 0.85 AND\nMarket Capitalization > 500"}
+];
+function screener(app){
+  app.append(el("p",{class:"note"},"These queries run on Screener.in over all listed companies, using its own fundamentals. Log in to Screener (a free account works) and tap Open."));
+  QUERIES.forEach(x=>{
+    const pre=el("pre",{style:"white-space:pre-wrap;margin:8px 0;font:12px/1.5 ui-monospace,monospace;color:var(--mute)"},x.q);
+    const a=el("a",{class:"chip on",href:"https://www.screener.in/screen/raw/?sort=&order=&source_id=&query="+encodeURIComponent(x.q),target:"_blank",rel:"noopener",style:"text-decoration:none"},"Open in Screener.in");
+    const c=chip("Copy query",false,()=>{navigator.clipboard&&navigator.clipboard.writeText(x.q);c.textContent="Copied"});
+    app.append(el("div",{class:"card",style:"margin-bottom:10px"},[el("b",{},x.name),pre,el("div",{class:"tools"},[a,c])]));
+  });
+  app.append(el("p",{class:"note"},"To add more queries, add another entry to the QUERIES list in index.html."));
+}
 function render(){
   const app=document.getElementById("app");app.replaceChildren();
   if(!D)return;
   app.append(hero()||"");const sn=snap();if(sn)app.append(sn);
   const t=el("div",{class:"tools tabs"});
-  [["rot","Rotation"],["stk","Stocks"]].forEach(([k,l])=>t.append(chip(l,k===tab,()=>{tab=k;q="";render()})));
-  app.append(t,bar(RSF,minRS,v=>minRS=v,v=>v?"RS "+v+"+":"All RS"),bar(SETF,setupF,v=>setupF=v,v=>v==="All"?"All setups":v));
+  [["rot","Rotation"],["stk","Stocks"],["scr","Screener"]].forEach(([k,l])=>t.append(chip(l,k===tab,()=>{tab=k;q="";render()})));
+  app.append(t);
+  if(tab==="scr"){screener(app);return}
+  app.append(bar(RSF,minRS,v=>minRS=v,v=>v?"RS "+v+"+":"All RS"),bar(SETF,setupF,v=>setupF=v,v=>v==="All"?"All setups":v));
   tab==="rot"?rotation(app):stocks(app);
 }
 load();setInterval(load,5*60*1000);
