@@ -20,8 +20,8 @@ h2{font-size:15px;margin:22px 0 8px;font-weight:600}
 .hero span{color:var(--mute);font-size:12px}
 .pos{color:var(--lead)}.neg{color:var(--worst)}.mid{color:var(--str)}
 .snap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
-.snap div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 6px;border-top-width:3px;min-width:0}
-.snap b{font-size:20px;display:block}.snap span{font-size:10px;overflow-wrap:anywhere;color:var(--mute)}
+.snap button{background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:8px 5px;border-top-width:3px;min-width:0}.snap button.on{outline:2px solid var(--ac);background:var(--chip)}
+.snap b{font-size:20px;display:block}.snap span{font-size:9px;white-space:nowrap;color:var(--mute)}
 .tools{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;align-items:center}
 .chip,select,input{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;border-radius:18px;font:inherit}
 .chip{cursor:pointer;white-space:nowrap}
@@ -45,16 +45,24 @@ svg text{font:10px "IBM Plex Sans",sans-serif;fill:var(--ink)}
 .panel{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--ac);border-radius:8px;padding:8px 10px;margin:8px 0}
 .panel .pl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--ac)}
 .panel .tools{margin:6px 0 0}
-.tabbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin:12px 0 4px}
+.tabbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin:12px 0 4px}
 .tabbar button{border:0;border-radius:9px;padding:10px 2px;font:inherit;font-weight:600;font-size:13px;background:transparent;color:var(--tc);cursor:pointer}
 .tabbar button.on{background:var(--tc);color:#fff}
 svg{max-width:100%}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:2px}
+.logo{height:64px;width:auto;flex:none}
+.ixgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.ix{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+.ix .nm{font-size:11px;font-weight:600;display:block}
+.ix b{font-size:17px;display:block;font-weight:600}
+.ix span{font-size:11px;display:block}
+.ix small{display:block;color:var(--mute);font-size:9px;margin-top:2px}
+.ix svg{display:block;margin-top:2px;width:100%;height:auto}
 </style>
 </head>
 <body>
 <main>
-  <h1>Market Command Centre</h1>
-  <div class="sub">Created by Amit</div>
+  <div class="brand"><img class="logo" src="logo.png" alt="Amit" onerror="this.style.display='none'"><div><h1>Market Command Centre</h1><div class="sub">Created by Amit</div></div></div>
   <div class="sub" id="upd">Loading data…</div>
   <div id="app"></div>
   <p class="note" style="text-align:center;margin-top:28px">Created by Amit · Research view only, not investment advice.</p>
@@ -63,8 +71,8 @@ svg{max-width:100%}
 const COL={LEADING:"var(--lead)",STRENGTHENING:"var(--str)",WEAKENING:"var(--weak)",WEAKEST:"var(--worst)"};
 const ACT=["Breakout","Near breakout","Pullback","Early recovery"];
 const RSF=[0,60,70,80,90],SETF=["All",...ACT];
-let D=null,S=null,tab="rot",cat="All",st="All",sortK="score",sortDir=-1,minRS=0,setupF="All",grp="All",q="",sS="rs",dS=-1,lim=200,gk="All",gp="All",gS="rs",gD=-1,qk="Sector",qp="All",qz="All",qt=0,qg=null;
-const open=new Set(),gopen=new Set(),NS="http://www.w3.org/2000/svg";
+let D=null,S=null,tab="rot",cat="All",st="All",sortK="rs",sortDir=-1,minRS=0,setupF="All",grp="All",q="",sS="rs",dS=-1,lim=200,gk="All",gp="All",gS="rs",gD=-1,qk="Sector",qp="All",qz="All",qt=0,qg=null,snapSel=null;
+const open=new Set(),gopen=new Set(),sopen=new Set(),NS="http://www.w3.org/2000/svg";
 const el=(t,a={},c=[])=>{const e=document.createElement(t);for(const k in a)k==="class"?e.className=a[k]:e.setAttribute(k,a[k]);[].concat(c).forEach(x=>{if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)))});return e};
 const sv=(t,a={},c=[])=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);[].concat(c).forEach(x=>{if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)))});return e};
 const n=(v,d=2)=>v==null||isNaN(v)?"–":Number(v).toLocaleString("en-IN",{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -87,20 +95,54 @@ async function load(){
 function chip(l,on,f){const b=el("button",{class:"chip"+(on?" on":"")},l);b.onclick=f;return b}
 function bar(items,cur,set,fmt){const d=el("div",{class:"tools"});items.forEach(i=>d.append(chip(fmt?fmt(i):i,i===cur,()=>{set(i);render()})));return d}
 
-function spark(v){
-  const w=160,h=48,mn=Math.min(...v),mx=Math.max(...v);
+function spark(v,w=160,h=48){
+  const mn=Math.min(...v),mx=Math.max(...v);
   const p=v.map((x,i)=>(i/(v.length-1)*w).toFixed(1)+","+(h-4-(x-mn)/(mx-mn||1)*(h-8)).toFixed(1)).join(" ");
   return sv("svg",{viewBox:`0 0 ${w} ${h}`,width:w,height:h},sv("polyline",{points:p,fill:"none",stroke:v[v.length-1]>=v[0]?"var(--lead)":"var(--worst)","stroke-width":"2","stroke-linejoin":"round"}));
 }
 function hero(){
   const b=D.benchmark;if(!b)return null;
-  return el("div",{class:"card hero"},[el("div",{},[el("span",{},(b.name||"Benchmark")+" · last close"),el("b",{},n(b.close)),
-    el("span",{class:cl(b.d)},sg(b.d)+"% today")]),b.sparkline&&b.sparkline.length>2?spark(b.sparkline):null]);
+  const box=el("div",{});
+  box.append(el("div",{class:"card hero"},[el("div",{},[el("span",{},(b.name||"Benchmark")+" · last close"),el("b",{},n(b.close)),
+    el("span",{class:cl(b.d)},sg(b.d)+"% today")]),b.sparkline&&b.sparkline.length>2?spark(b.sparkline):null]));
+  const ix=(S&&S.indices)||[];
+  if(ix.length){
+    const g=el("div",{class:"ixgrid"});
+    ix.forEach(i=>g.append(el("div",{class:"ix"},[
+      el("span",{class:"nm"},i.name),
+      i.close!=null?el("b",{},n(i.close)):el("b",{style:"font-size:13px;color:var(--mute)"},"stocks median"),
+      el("span",{class:cl(i.d)},sg(i.d)+"% today"),
+      el("span",{style:"color:var(--mute)"},"1M "+sg(i.m)+" · 3M "+sg(i.q)),
+      i.spark&&i.spark.length>2?spark(i.spark,110,26):null,
+      el("small",{},i.full||"")])));
+    box.append(g);
+  }
+  return box;
 }
 function snap(){
   const s=D.snapshot;if(!s)return null;const g=el("div",{class:"snap"});
-  ["LEADING","STRENGTHENING","WEAKENING","WEAKEST"].forEach(k=>g.append(el("div",{style:"border-top-color:"+COL[k]},[el("b",{},s[k]??0),el("span",{},k[0]+k.slice(1).toLowerCase())])));
+  ["LEADING","STRENGTHENING","WEAKENING","WEAKEST"].forEach(k=>{
+    const b=el("button",{class:snapSel===k?"on":"",style:"border-top-color:"+COL[k]+";--ac:"+COL[k]},[el("b",{},s[k]??0),el("span",{},k[0]+k.slice(1).toLowerCase()+(snapSel===k?" ▴":" ▾"))]);
+    b.onclick=()=>{snapSel=snapSel===k?null:k;render()};g.append(b)});
   return g;
+}
+function snapPanel(){
+  if(!snapSel)return null;
+  const rows=(D.sectors||[]).filter(r=>r.status===snapSel).sort((a,b)=>(b.score??0)-(a.score??0));
+  const total=allRows().filter(r=>r.status===snapSel).length;
+  const body=[];
+  rows.forEach(r=>{
+    const isOpen=sopen.has(r.name),list=S?S.stocks.filter(x=>inGrp(x,r.name)).sort((a,b)=>b.rs-a.rs).slice(0,30):[];
+    const tr=el("tr",{class:"grp"},[el("td",{style:"font-weight:600"},(isOpen?"▾ ":"▸ ")+r.name),...["d","w","m","m_chg"].map(k=>el("td",{class:cl(r[k])},sg(r[k])))]);
+    tr.onclick=()=>{isOpen?sopen.delete(r.name):sopen.add(r.name);render()};body.push(tr);
+    if(isOpen)body.push(el("tr",{},el("td",{class:"inner",colspan:5},list.length?el("div",{class:"wrap"},stockTable(list,false)):el("p",{class:"note",style:"padding:0 12px"},S?"No stocks found for this group.":"stocks.json not found yet."))));
+  });
+  const head=el("tr",{},["Group","D %","W %","M %","M chg"].map(x=>el("th",{style:"cursor:default"},x)));
+  const goAll=chip("See all "+total+" groups in this state →",true,()=>{tab="rot";cat="All";gp="All";st=snapSel;snapSel=null;render();const t=document.getElementById("tabs");if(t&&t.scrollIntoView)t.scrollIntoView()});
+  const label=snapSel[0]+snapSel.slice(1).toLowerCase()+" · index groups, tap a group for its top stocks";
+  return panel(label,COL[snapSel],el("div",{},[
+    rows.length?el("div",{class:"wrap",style:"margin-top:6px"},el("table",{style:"min-width:0"},[el("thead",{},head),el("tbody",{},body)])):el("p",{class:"note"},"No index groups in this state right now."),
+    el("div",{class:"tools"},[goAll,chip("Close",false,()=>{snapSel=null;render()})])]));
 }
 const QCOL={Leading:"var(--lead)",Strengthening:"var(--str)",Weakening:"var(--weak)",Weakest:"var(--worst)"};
 const qOf=r=>r.m>0?(r.m_chg>0?"Leading":"Weakening"):(r.m_chg>0?"Strengthening":"Weakest");
@@ -225,57 +267,44 @@ function stockTable(list,flat){
 }
 
 function allRows(){
-  const base=D.sectors||[],have=new Set(base.map(r=>r.name.toLowerCase()));
-  const extra=((S&&S.groups_summary)||[]).filter(r=>!have.has(r.name.toLowerCase())).map(r=>({name:r.name,category:r.kind,parent:r.parent,d:r.d,w:r.w,m:r.m,q:r.q,m_chg:r.m_chg,score:r.rs,status:r.status,stock:1}));
-  return base.concat(extra);
+  const base=D.sectors||[],sm={};
+  ((S&&S.groups_summary)||[]).forEach(r=>sm[r.name.toLowerCase()]=r);
+  const have=new Set(base.map(r=>r.name.toLowerCase()));
+  const rows=base.map(r=>{const x=sm[r.name.toLowerCase()];return Object.assign({},r,x?{rs:x.rs,above50:x.above50,setups:x.setups,n:x.n}:{})});
+  ((S&&S.groups_summary)||[]).filter(r=>!have.has(r.name.toLowerCase())).forEach(r=>rows.push({name:r.name,category:r.kind,parent:r.parent,d:r.d,w:r.w,m:r.m,q:r.q,m_chg:r.m_chg,status:r.status,rs:r.rs,above50:r.above50,setups:r.setups,n:r.n,stock:1}));
+  return rows;
 }
 function rotation(app){
   let rows=allRows();
-  app.append(panel("Category","var(--c1)",bar(["All",...new Set(rows.map(r=>r.category).filter(Boolean))],cat,v=>cat=v)));
+  app.append(panel("Category","var(--c1)",bar(["All","Sector","Sub-sector","Theme","Industry"],cat,v=>{cat=v;gp="All"})));
+  if(cat==="Sub-sector"&&S&&S.groups_summary){
+    const ps=[...new Set(S.groups_summary.filter(r=>r.kind==="Sub-sector").map(r=>r.parent))].sort();
+    const sel=el("select",{},[el("option",{value:"All"},"All parent sectors"),...ps.map(p=>el("option",{value:p},p))]);
+    sel.value=gp;sel.onchange=()=>{gp=sel.value;render()};app.append(panel("Parent sector","var(--c4)",el("div",{class:"tools"},sel)));
+  }
   app.append(panel("State","var(--c4)",bar(["All","LEADING","STRENGTHENING","WEAKENING","WEAKEST"],st,v=>st=v,c=>c==="All"?"All states":c[0]+c.slice(1).toLowerCase())));
-  rows=rows.filter(r=>(cat==="All"||r.category===cat)&&(st==="All"||r.status===st));
+  rows=rows.filter(r=>(cat==="All"||r.category===cat)&&(gp==="All"||r.parent===gp)&&(st==="All"||r.status===st));
   rows.sort((a,b)=>{const x=a[sortK],y=b[sortK];return typeof x==="string"?sortDir*x.localeCompare(y):sortDir*((x??-1e9)-(y??-1e9))});
-  const cols=[["name","Group"],["d","D %"],["w","W %"],["m","M %"],["q","Q %"],["m_chg","M chg"],["score","Score"],["status","State"]];
+  const cols=[["name","Group"],["d","D %"],["w","W %"],["m","M %"],["q","Q %"],["m_chg","M chg"],["status","State"],["rs","Med RS"],["above50","> EMA50 %"],["setups","Setups"]];
   const head=el("tr",{},cols.map(([k,l])=>{const th=el("th",{},l+(k===sortK?(sortDir<0?" ▾":" ▴"):""));th.onclick=()=>{if(sortK===k)sortDir*=-1;else{sortK=k;sortDir=k==="name"?1:-1}render()};return th}));
   const body=[];
   rows.forEach(r=>{
     const list=S?S.stocks.filter(x=>inGrp(x,r.name)):[],isOpen=open.has(r.name);
     const tr=el("tr",{class:"grp"},[
       el("td",{},[(isOpen?"▾ ":"▸ ")+r.name,el("small",{},[r.category||"",r.parent?" · "+r.parent:"",r.close!=null?" · "+n(r.close):"",r.stock?" · from stocks":"",S?" · "+list.length+" stocks":""].join(""))]),
-      ...["d","w","m","q","m_chg"].map(k=>el("td",{class:cl(r[k])},sg(r[k]))),el("td",{},n(r.score,1)),
-      el("td",{},el("span",{class:"tag",style:"color:"+(COL[r.status]||"inherit")},r.status||"–"))]);
+      ...["d","w","m","q","m_chg"].map(k=>el("td",{class:cl(r[k])},sg(r[k]))),
+      el("td",{},el("span",{class:"tag",style:"color:"+(COL[r.status]||"inherit")},r.status||"–")),
+      el("td",{class:rsc(r.rs)},n(r.rs,0)),el("td",{},n(r.above50,0)),el("td",{},r.setups??"–")]);
     tr.onclick=()=>{isOpen?open.delete(r.name):open.add(r.name);render()};body.push(tr);
     if(isOpen){
       const f=list.filter(pass).sort((a,b)=>b.rs-a.rs);
-      body.push(el("tr",{},el("td",{class:"inner",colspan:8},!S?el("p",{class:"note",style:"padding:0 12px"},"stocks.json not found yet."):
+      body.push(el("tr",{},el("td",{class:"inner",colspan:10},!S?el("p",{class:"note",style:"padding:0 12px"},"stocks.json not found yet."):
         f.length?el("div",{class:"wrap"},stockTable(f,false)):el("p",{class:"note",style:"padding:0 12px"},"No stocks match the current RS and setup filters."))));
     }
   });
-  app.append(el("div",{class:"wrap"},el("table",{},[el("thead",{},head),el("tbody",{},body)])));
-  app.append(el("p",{class:"note"},"Tap a group to open its stocks, tap a stock to open its TradingView chart. Tap a column heading to sort. M chg is the change in monthly return versus the month before. Rows marked from stocks use the median return of the stocks in that group (market cap 500 Cr+); the others use the index."));
+  app.append(el("div",{class:"wrap"},el("table",{style:"min-width:860px"},[el("thead",{},head),el("tbody",{},body)])));
+  app.append(el("p",{class:"note"},"Tap a group to open its stocks, tap a stock for its TradingView chart, tap a column heading to sort. Med RS is the median RS of the stocks in the group, > EMA50 % is the share of its stocks above their 50-day EMA, Setups counts stocks with an active setup. M chg is the change in monthly return versus the month before. Rows marked from stocks use the median of the stocks in that group (market cap 500 Cr+) for D, W, M and Q; the others use the index."));
   quadSection(app);
-}
-
-function groups(app){
-  if(!S||!S.groups_summary){app.append(el("p",{class:"note"},"Group data not found yet. Run the workflow once with the new scanner."));return}
-  app.append(panel("Category","var(--c1)",bar(["All","Sector","Sub-sector","Theme","Industry"],gk,v=>{gk=v;gp="All"})));
-  if(gk==="Sub-sector"){const ps=[...new Set(S.groups_summary.filter(r=>r.kind==="Sub-sector").map(r=>r.parent))].sort();const sel=el("select",{},[el("option",{value:"All"},"All parent sectors"),...ps.map(p=>el("option",{value:p},p))]);sel.value=gp;sel.onchange=()=>{gp=sel.value;render()};app.append(panel("Parent sector","var(--c4)",el("div",{class:"tools"},sel)))}
-  const rows=S.groups_summary.filter(r=>(gk==="All"||r.kind===gk)&&(gp==="All"||r.parent===gp)).sort((a,b)=>{const x=a[gS],y=b[gS];return typeof x==="string"?gD*x.localeCompare(y):gD*((x??-1e9)-(y??-1e9))});
-  const cols=[["name","Group"],["n","Stocks"],["rs","Med RS"],["d","D %"],["w","W %"],["m","M %"],["q","Q %"],["above50","Above EMA50 %"],["setups","Setups"]];
-  const head=el("tr",{},cols.map(([k,l])=>{const th=el("th",{},l+(k===gS?(gD<0?" ▾":" ▴"):""));th.onclick=()=>{if(gS===k)gD*=-1;else{gS=k;gD=k==="name"?1:-1}render()};return th}));
-  const body=[];
-  rows.forEach(r=>{
-    const isOpen=gopen.has(r.name);
-    const tr=el("tr",{class:"grp"},[el("td",{},[(isOpen?"▾ ":"▸ ")+r.name,el("small",{},r.parent?r.kind+" · "+r.parent:r.kind)]),el("td",{},r.n),el("td",{class:rsc(r.rs)},r.rs),
-      ...["d","w","m","q"].map(k=>el("td",{class:cl(r[k])},sg(r[k]))),el("td",{},r.above50),el("td",{},r.setups)]);
-    tr.onclick=()=>{isOpen?gopen.delete(r.name):gopen.add(r.name);render()};body.push(tr);
-    if(isOpen){
-      const all=S.stocks.filter(x=>inGrp(x,r.name)&&pass(x)).sort((a,b)=>b.rs-a.rs),f=all.slice(0,60);
-      body.push(el("tr",{},el("td",{class:"inner",colspan:9},f.length?[el("div",{class:"wrap"},stockTable(f,false)),all.length>60?el("p",{class:"note",style:"padding:0 12px"},"Top 60 of "+all.length+" by RS. Use the Stocks tab for the full list."):null]:el("p",{class:"note",style:"padding:0 12px"},"No stocks match the current RS and setup filters."))));
-    }
-  });
-  app.append(el("div",{class:"wrap"},el("table",{style:"min-width:660px"},[el("thead",{},head),el("tbody",{},body)])));
-  app.append(el("p",{class:"note"},"Median RS and returns across the stocks in each group (market cap 500 Cr+). Groups with fewer than 3 stocks are hidden. Tap a group to see its stocks, tap a stock for its TradingView chart."));
 }
 
 function stocks(app){
@@ -316,14 +345,15 @@ function render(){
   const app=document.getElementById("app");app.replaceChildren();
   if(!D)return;
   app.append(hero()||"");const sn=snap();if(sn)app.append(sn);
-  const t=el("div",{class:"tabbar"});
-  [["rot","Rotation","--c1"],["grp","Groups","--c4"],["stk","Stocks","--c2"],["scr","Screener","--c3"]].forEach(([k,l,c])=>{
+  const sp=snapPanel();if(sp)app.append(sp);
+  const t=el("div",{class:"tabbar",id:"tabs"});
+  [["rot","Groups","--c1"],["stk","Stocks","--c2"],["scr","Screener","--c3"]].forEach(([k,l,c])=>{
     const b=el("button",{class:k===tab?"on":"",style:"--tc:var("+c+")"},l);b.onclick=()=>{tab=k;q="";render()};t.append(b)});
   app.append(t);
   if(tab==="scr"){screener(app);return}
   app.append(panel("RS rating","var(--c2)",bar(RSF,minRS,v=>minRS=v,v=>v?"RS "+v+"+":"All RS")),
     panel("Setup","var(--c3)",bar(SETF,setupF,v=>setupF=v,v=>v==="All"?"All setups":v)));
-  tab==="rot"?rotation(app):tab==="grp"?groups(app):stocks(app);
+  tab==="rot"?rotation(app):stocks(app);
 }
 load();setInterval(load,5*60*1000);
 </script>
