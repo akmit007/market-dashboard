@@ -297,6 +297,40 @@ def tfm(lst, key, i):
     return med(v) if len(v) >= 3 else None
 
 
+INDEX_CANDS = [
+    ("Nifty 50", [("^NSEI", "Nifty 50")]),
+    ("Largecap", [("^CNX100", "Nifty 100")]),
+    ("Midcap", [("NIFTYMIDCAP150.NS", "Nifty Midcap 150"), ("NIFTY_MIDCAP_100.NS", "Nifty Midcap 100"), ("^CNXMIDCAP", "Nifty Midcap 100")]),
+    ("Smallcap", [("NIFTYSMLCAP250.NS", "Nifty Smallcap 250"), ("^CNXSC", "Nifty Smallcap 100"), ("NIFTY_SMLCAP_100.NS", "Nifty Smallcap 100")]),
+]
+
+
+def index_card(label, cands):
+    for tkr, full in cands:
+        try:
+            c = yf.Ticker(tkr).history(period="4mo")["Close"].dropna()
+            if len(c) < 25:
+                continue
+            ret = lambda k: round(float(c.iloc[-1] / c.iloc[-1 - k] - 1) * 100, 2) if len(c) > k else None
+            return {"name": label, "full": full, "close": round(float(c.iloc[-1]), 2), "d": ret(1), "w": ret(5),
+                    "m": ret(21), "q": ret(63), "spark": [round(float(x), 1) for x in c.iloc[-64:]], "src": "index"}
+        except Exception as e:
+            print("index failed:", tkr, e)
+    return None
+
+
+def cap_proxy(rows):
+    srt = sorted(rows, key=lambda r: -r["mcap"])
+    parts = {"Largecap": srt[:100], "Midcap": srt[100:250], "Smallcap": srt[250:]}
+    out = {}
+    for name, lst in parts.items():
+        if len(lst) >= 10:
+            f = lambda k: round(float(np.median([x[k] for x in lst])), 2)
+            out[name] = {"name": name, "full": "Median of %d stocks" % len(lst), "close": None,
+                         "d": f("d"), "w": f("w"), "m": f("m"), "q": f("q"), "spark": None, "src": "stocks"}
+    return out
+
+
 def main():
     grouped = {s for g in ALL_GROUPS.values() for s in g}
     universe = load_universe()
@@ -403,9 +437,22 @@ def main():
                         "above50": round(100 * float(np.mean([x["a50"] for x in lst]))),
                         "setups": sum(x["setup"] in ACTIVE for x in lst)})
     summary.sort(key=lambda x: -x["rs"])
+    indices = []
+    try:
+        proxy = cap_proxy(rows)
+        for label, cands in INDEX_CANDS:
+            card = index_card(label, cands)
+            if card is None:
+                card = proxy.get(label)
+                if card is None:
+                    continue
+                print("index not found, using stocks median:", label)
+            indices.append(card)
+    except Exception as e:
+        print("indices failed:", e)
     now = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y %H:%M IST")
     with open("stocks.json", "w", encoding="utf-8") as f:
-        json.dump({"last_updated": now, "universe": len(rows), "scanned": len(symbols), "min_mcap_cr": MIN_MCAP_CR, "mcap_missing": len(cands) - got, "groups_summary": summary,
+        json.dump({"last_updated": now, "universe": len(rows), "scanned": len(symbols), "min_mcap_cr": MIN_MCAP_CR, "mcap_missing": len(cands) - got, "groups_summary": summary, "indices": indices,
                    "stocks": rows}, f, ensure_ascii=False, separators=(",", ":"))
     print("wrote", len(rows), "stocks")
 
