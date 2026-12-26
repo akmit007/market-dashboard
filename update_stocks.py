@@ -129,7 +129,7 @@ def download(tickers):
         batch, df = tickers[i:i + 100], None
         for _ in range(3):
             try:
-                df = yf.download(batch, period="15mo", interval="1d", auto_adjust=True,
+                df = yf.download(batch, period="26mo", interval="1d", auto_adjust=True,
                                  group_by="ticker", progress=False, threads=True)
                 break
             except Exception as e:
@@ -189,10 +189,21 @@ def analyze(sym, df, bench):
     prox = 20 * min(max(1 - ((hi52 - close) / hi52) / 0.25, 0), 1)
     vt = float(v.iloc[-10:].mean()) / (float(v.iloc[-50:].mean()) or 1.0)
     rest = 25 * k / 4 + prox + 15 * min(max((vt - 0.8) / 0.7, 0), 1)
+    def pr(s, k, off=0):
+        if len(s) <= k + off:
+            return None
+        return float(s.iloc[-1 - off] / s.iloc[-1 - off - k] - 1)
+    rel, mom = [], []
+    for k in (21, 63, 126, 252):
+        a, b, pa, pb = pr(c, k), pr(bench, k), pr(c, k, k), pr(bench, k, k)
+        r_now = None if a is None or b is None else (a - b) * 100
+        r_prev = None if pa is None or pb is None else (pa - pb) * 100
+        rel.append(None if r_now is None else round(r_now, 2))
+        mom.append(None if r_now is None or r_prev is None else round(r_now - r_prev, 2))
     return {"s": sym, "rs_raw": num / den, "_rest": rest, "close": round(close, 2),
             "d": round((ret(c, 1) or 0) * 100, 2), "w": round((ret(c, 5) or 0) * 100, 2),
             "m": round((ret(c, 21) or 0) * 100, 2), "q": round((ret(c, 63) or 0) * 100, 2),
-            "a50": int(close > E50), "mp": round((ret(c.iloc[:-21], 21) or 0) * 100, 2) if n > 45 else 0.0, "setup": setup,
+            "a50": int(close > E50), "mp": round((ret(c.iloc[:-21], 21) or 0) * 100, 2) if n > 45 else 0.0, "rel": rel, "mom": mom, "setup": setup,
             "ref": round(ref, 2), "stop": round(stop, 2), "risk": round((ref - stop) / ref * 100, 1),
             "volx": round(volx, 2), "from_high": round((close / hi52 - 1) * 100, 1)}
 
@@ -281,6 +292,11 @@ def med(vals):
     return round(float(np.median(vals)), 1)
 
 
+def tfm(lst, key, i):
+    v = [x[key][i] for x in lst if x[key][i] is not None]
+    return med(v) if len(v) >= 3 else None
+
+
 def main():
     grouped = {s for g in ALL_GROUPS.values() for s in g}
     universe = load_universe()
@@ -292,7 +308,7 @@ def main():
     bench = None
     for b in BENCH:
         try:
-            hist = yf.Ticker(b).history(period="15mo", auto_adjust=True)["Close"].dropna()
+            hist = yf.Ticker(b).history(period="26mo", auto_adjust=True)["Close"].dropna()
             if len(hist) > 250:
                 bench = hist; break
         except Exception as e:
@@ -381,6 +397,7 @@ def main():
         status = ("LEADING" if mc > 0 else "WEAKENING") if mm > 0 else ("STRENGTHENING" if mc > 0 else "WEAKEST")
         summary.append({"name": g, "kind": KIND.get(g, "Industry"), "parent": PARENT.get(g, ""), "n": len(lst),
                         "m_chg": mc, "status": status,
+                        "rel": [tfm(lst, "rel", i) for i in range(4)], "mom": [tfm(lst, "mom", i) for i in range(4)],
                         "rs": int(round(med([x["rs"] for x in lst]))), "d": med([x["d"] for x in lst]),
                         "w": med([x["w"] for x in lst]), "m": med([x["m"] for x in lst]), "q": med([x["q"] for x in lst]),
                         "above50": round(100 * float(np.mean([x["a50"] for x in lst]))),
