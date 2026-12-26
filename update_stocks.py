@@ -192,7 +192,7 @@ def analyze(sym, df, bench):
     return {"s": sym, "rs_raw": num / den, "_rest": rest, "close": round(close, 2),
             "d": round((ret(c, 1) or 0) * 100, 2), "w": round((ret(c, 5) or 0) * 100, 2),
             "m": round((ret(c, 21) or 0) * 100, 2), "q": round((ret(c, 63) or 0) * 100, 2),
-            "a50": int(close > E50), "setup": setup,
+            "a50": int(close > E50), "mp": round((ret(c.iloc[:-21], 21) or 0) * 100, 2) if n > 45 else 0.0, "setup": setup,
             "ref": round(ref, 2), "stop": round(stop, 2), "risk": round((ref - stop) / ref * 100, 1),
             "volx": round(volx, 2), "from_high": round((close / hi52 - 1) * 100, 1)}
 
@@ -377,7 +377,10 @@ def main():
     for g, lst in members.items():
         if len(lst) < 3 or g == "Unclassified":
             continue
+        mm = med([x["m"] for x in lst]); mc = med([x["m"] - x["mp"] for x in lst])
+        status = ("LEADING" if mc > 0 else "WEAKENING") if mm > 0 else ("STRENGTHENING" if mc > 0 else "WEAKEST")
         summary.append({"name": g, "kind": KIND.get(g, "Industry"), "parent": PARENT.get(g, ""), "n": len(lst),
+                        "m_chg": mc, "status": status,
                         "rs": int(round(med([x["rs"] for x in lst]))), "d": med([x["d"] for x in lst]),
                         "w": med([x["w"] for x in lst]), "m": med([x["m"] for x in lst]), "q": med([x["q"] for x in lst]),
                         "above50": round(100 * float(np.mean([x["a50"] for x in lst]))),
