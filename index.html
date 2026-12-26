@@ -63,7 +63,7 @@ svg{max-width:100%}
 const COL={LEADING:"var(--lead)",STRENGTHENING:"var(--str)",WEAKENING:"var(--weak)",WEAKEST:"var(--worst)"};
 const ACT=["Breakout","Near breakout","Pullback","Early recovery"];
 const RSF=[0,60,70,80,90],SETF=["All",...ACT];
-let D=null,S=null,tab="rot",cat="All",st="All",sortK="score",sortDir=-1,minRS=0,setupF="All",grp="All",q="",sS="rs",dS=-1,lim=200,gk="All",gp="All",gS="rs",gD=-1,qk="Index",qp="All",qz="All";
+let D=null,S=null,tab="rot",cat="All",st="All",sortK="score",sortDir=-1,minRS=0,setupF="All",grp="All",q="",sS="rs",dS=-1,lim=200,gk="All",gp="All",gS="rs",gD=-1,qk="Sector",qp="All",qz="All",qt=0,qg=null;
 const open=new Set(),gopen=new Set(),NS="http://www.w3.org/2000/svg";
 const el=(t,a={},c=[])=>{const e=document.createElement(t);for(const k in a)k==="class"?e.className=a[k]:e.setAttribute(k,a[k]);[].concat(c).forEach(x=>{if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)))});return e};
 const sv=(t,a={},c=[])=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);[].concat(c).forEach(x=>{if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)))});return e};
@@ -106,7 +106,10 @@ const QCOL={Leading:"var(--lead)",Strengthening:"var(--str)",Weakening:"var(--we
 const qOf=r=>r.m>0?(r.m_chg>0?"Leading":"Weakening"):(r.m_chg>0?"Strengthening":"Weakest");
 function panel(label,color,node){return el("div",{class:"panel",style:"--ac:"+color},[el("div",{class:"pl"},label),node])}
 
-function quad(rows,zoom,info){
+const TF=["1M","3M","6M","12M"];
+const byScore=(a,b)=>(b.score??0)-(a.score??0);
+function quad(rows,zoom,info,lab){
+  lab=lab||["M","M chg"];
   const all=zoom==="All",W=360,H=all?340:430,P=34;
   const pts=all?rows:rows.filter(r=>qOf(r)===zoom);
   const mx=Math.max(1,...pts.map(r=>Math.abs(r.m)))*1.15,my=Math.max(1,...pts.map(r=>Math.abs(r.m_chg)))*1.15;
@@ -127,12 +130,12 @@ function quad(rows,zoom,info){
     [["Strengthening",P+4,38,"start"],["Leading",W-16,38,"end"],["Weakest",P+4,H-34,"start"],["Weakening",W-16,H-34,"end"]].forEach(([k,x,y,a])=>{
       const t=sv("text",{x,y,"text-anchor":a,style:"fill:"+QCOL[k]+";font-weight:600;font-size:11px;cursor:pointer"},k+" ("+cnt(k)+")");
       t.onclick=()=>{qz=k;render()};s.append(t)});
-  }else s.append(sv("text",{x:W/2,y:14,"text-anchor":"middle",style:"fill:"+QCOL[zoom]+";font-weight:600;font-size:12px"},zoom+" · "+pts.length+" groups"));
+  }else s.append(sv("text",{x:W/2,y:14,"text-anchor":"middle",style:"fill:"+QCOL[zoom]+";font-weight:600;font-size:12px"},zoom+" · "+pts.length+" in view"));
   const showLab=!all||pts.length<=14,placed=[];
   pts.forEach(r=>{
     const cx=X(r.m),cy=Y(r.m_chg),col=QCOL[qOf(r)];
     const c=sv("circle",{cx,cy,r:all?5:6,fill:col,style:"cursor:pointer"});
-    c.onclick=()=>{info.textContent=r.name+" · M "+sg(r.m)+"% · M chg "+sg(r.m_chg)+(r.n?" · "+r.n+" stocks":"")+" · "+qOf(r)};
+    c.onclick=()=>{info.textContent=r.name+" · "+lab[0]+" "+sg(r.m)+" · "+lab[1]+" "+sg(r.m_chg)+(r.n?" · "+r.n+" stocks":"")+" · "+qOf(r)};
     s.append(c);
     if(!showLab)return;
     const w=r.name.length*5.4,left=cx+8+w>W-4,x1=left?cx-8-w:cx+8,x2=left?cx-8:cx+8+w;let ly=cy+3;
@@ -142,38 +145,68 @@ function quad(rows,zoom,info){
   });
   return el("div",{class:"card"},[s]);
 }
-function quadSection(app){
-  app.append(el("h2",{},"Leadership and momentum"));
-  const has=S&&S.groups_summary;
-  app.append(panel("Chart group","var(--c1)",bar(["Index"].concat(has?["Sector","Sub-sector","Theme","Industry"]:[]),qk,v=>{qk=v;qp="All";qz="All"},k=>k==="Index"?"Index groups":k)));
-  let rows;
-  if(qk==="Index"||!has)rows=(D.sectors||[]).map(r=>({name:r.name,m:r.m,m_chg:r.m_chg,score:r.score}));
-  else{
-    rows=S.groups_summary.filter(r=>r.kind===qk&&(qp==="All"||r.parent===qp)).map(r=>({name:r.name,m:r.m,m_chg:r.m_chg,score:r.rs,n:r.n}));
-    if(qk==="Sub-sector"){
-      const ps=[...new Set(S.groups_summary.filter(r=>r.kind==="Sub-sector").map(r=>r.parent))].sort();
-      const sel=el("select",{},[el("option",{value:"All"},"All parent sectors"),...ps.map(p=>el("option",{value:p},p))]);
-      sel.value=qp;sel.onchange=()=>{qp=sel.value;render()};app.append(panel("Parent sector","var(--c4)",el("div",{class:"tools"},sel)));
-    }
-  }
-  rows=rows.filter(r=>r.m!=null&&r.m_chg!=null);
-  if(!rows.length){app.append(el("p",{class:"note"},"No momentum data for this view yet. Run the workflow once with the new scanner."));return}
+function zoomPanel(rows){
   const zp=el("div",{class:"tools"});
   ["All","Leading","Strengthening","Weakening","Weakest"].forEach(k=>{
     const c=k==="All"?rows.length:rows.filter(r=>qOf(r)===k).length;
     const b=el("button",{class:"chip"+(k===qz?" on":""),style:"--ac:"+(QCOL[k]||"var(--c1)")},k+" ("+c+")");
     b.onclick=()=>{qz=k;render()};zp.append(b)});
-  app.append(panel("Zoom into a quadrant","var(--c3)",zp));
-  const show=qz==="All"?rows:rows.filter(r=>qOf(r)===qz).sort((a,b)=>(b.score??0)-(a.score??0)).slice(0,40);
-  const info=el("p",{class:"note"},"Tap a dot to see its name and numbers.");
-  app.append(quad(show,qz,info),info);
-  if(qz!=="All"){
-    if(!show.length){app.append(el("p",{class:"note"},"No groups in this quadrant."))}
-    else app.append(el("div",{class:"wrap"},el("table",{style:"min-width:0"},[
-      el("thead",{},el("tr",{},["Group","M %","M chg","Stocks"].map(x=>el("th",{style:"cursor:default"},x)))),
-      el("tbody",{},show.map(r=>el("tr",{},[el("td",{},r.name),el("td",{class:cl(r.m)},sg(r.m)),el("td",{class:cl(r.m_chg)},sg(r.m_chg)),el("td",{},r.n??"–")])))])));
+  return panel("Zoom into a quadrant","var(--c3)",zp);
+}
+function toAnchor(){const a=document.querySelector(".qanchor");if(a)a.scrollIntoView()}
+function tfPanel(){return panel("Time frame","var(--c2)",bar([0,1,2,3],qt,v=>{qt=v},i=>TF[i]))}
+const RELNOTE=" X axis is the return minus Nifty 500's return over the chosen time frame (percentage points). Y axis is momentum: this period's relative return minus the previous period's of the same length.";
+
+function quadSection(app){
+  app.append(el("h2",{class:"qanchor"},"Leadership and momentum"));
+  const has=!!(S&&S.groups_summary&&S.groups_summary.length&&S.groups_summary[0].rel);
+  if(has&&qg){groupView(app);return}
+  const kk=has?qk:"Index";
+  app.append(panel("Chart group","var(--c1)",bar(has?["Sector","Sub-sector","Theme","Industry","Index"]:["Index"],kk,v=>{qk=v;qp="All";qz="All"},k=>k==="Index"?"Index (1M only)":k)));
+  let rows;
+  if(kk==="Index")rows=(D.sectors||[]).map(r=>({name:r.name,m:r.m,m_chg:r.m_chg,score:r.score}));
+  else{
+    rows=S.groups_summary.filter(r=>r.kind===kk&&(qp==="All"||r.parent===qp)).map(r=>({name:r.name,m:r.rel[qt],m_chg:r.mom[qt],score:r.rs,n:r.n}));
+    if(kk==="Sub-sector"){
+      const ps=[...new Set(S.groups_summary.filter(r=>r.kind==="Sub-sector").map(r=>r.parent))].sort();
+      const sel=el("select",{},[el("option",{value:"All"},"All parent sectors"),...ps.map(p=>el("option",{value:p},p))]);
+      sel.value=qp;sel.onchange=()=>{qp=sel.value;render()};app.append(panel("Parent sector","var(--c4)",el("div",{class:"tools"},sel)));
+    }
+    app.append(tfPanel());
   }
-  app.append(el("p",{class:"note"},"Right means stronger 1-month return, up means momentum is improving. Tap a corner name or a Zoom button to open one quadrant."+(qz!=="All"?" Showing up to 40 groups by score.":"")+" Research view only, not a trade instruction."));
+  rows=rows.filter(r=>r.m!=null&&r.m_chg!=null);
+  if(!rows.length){app.append(el("p",{class:"note"},"No momentum data for this view yet. Run the workflow once with the new scanner."));return}
+  app.append(zoomPanel(rows));
+  const sorted=rows.slice().sort(byScore);
+  const show=qz==="All"?sorted.slice(0,60):sorted.filter(r=>qOf(r)===qz).slice(0,40);
+  const info=el("p",{class:"note"},"Tap a dot to see its name and numbers. Tap a group name below to open its stocks.");
+  app.append(quad(qz==="All"?rows:show,qz,info,kk==="Index"?["M","M chg"]:["Rel","Mom"]),info);
+  if(!show.length)app.append(el("p",{class:"note"},"No groups in this quadrant."));
+  else app.append(el("div",{class:"wrap"},el("table",{style:"min-width:0"},[
+    el("thead",{},el("tr",{},[kk==="Index"?"Group":"Group (tap to open)",kk==="Index"?"M %":"Rel %",kk==="Index"?"M chg":"Momentum","Stocks"].map(x=>el("th",{style:"cursor:default"},x)))),
+    el("tbody",{},show.map(r=>{
+      const tr=el("tr",{class:"grp"},[el("td",{style:"font-weight:600"},r.name+(has?" ›":"")),el("td",{class:cl(r.m)},sg(r.m)),el("td",{class:cl(r.m_chg)},sg(r.m_chg)),el("td",{},r.n??"–")]);
+      if(has)tr.onclick=()=>{qg=r.name;qz="All";render();toAnchor()};
+      return tr}))])));
+  app.append(el("p",{class:"note"},(kk==="Index"?"Index view: 1-month return and its change versus the month before, as reported by the index data, not relative to Nifty 500.":"Group values are medians across the stocks in each group (market cap 500 Cr+)."+RELNOTE)+" Research view only, not a trade instruction."));
+}
+
+function groupView(app){
+  app.append(el("div",{class:"tools"},[chip("← Back to all groups",false,()=>{qg=null;qz="All";render();toAnchor()})]));
+  app.append(el("h2",{style:"margin-top:4px"},qg+" · stocks"));
+  app.append(tfPanel());
+  const list=S.stocks.filter(x=>inGrp(x,qg)&&x.rel&&x.rel[qt]!=null&&x.mom&&x.mom[qt]!=null).map(x=>({name:x.s,m:x.rel[qt],m_chg:x.mom[qt],score:x.rs,rs:x.rs,tv:tv(x.s)}));
+  if(!list.length){app.append(el("p",{class:"note"},"No stocks with enough history for "+TF[qt]+" in this group."));return}
+  app.append(zoomPanel(list));
+  const sorted=list.slice().sort(byScore);
+  const show=qz==="All"?sorted.slice(0,60):sorted.filter(r=>qOf(r)===qz).slice(0,40);
+  const info=el("p",{class:"note"},"Tap a dot to see the stock and its numbers. Tap a stock name below for its TradingView chart.");
+  app.append(quad(qz==="All"?list:show,qz,info,["Rel","Mom"]),info);
+  if(!show.length)app.append(el("p",{class:"note"},"No stocks in this quadrant."));
+  else app.append(el("div",{class:"wrap"},el("table",{style:"min-width:0"},[
+    el("thead",{},el("tr",{},["Stock","Rel %","Momentum","RS"].map(x=>el("th",{style:"cursor:default"},x)))),
+    el("tbody",{},show.map(r=>el("tr",{},[el("td",{class:"sym"},el("a",{href:r.tv,target:"_blank",rel:"noopener"},r.name)),el("td",{class:cl(r.m)},sg(r.m)),el("td",{class:cl(r.m_chg)},sg(r.m_chg)),el("td",{class:rsc(r.rs)},r.rs)])))])));
+  app.append(el("p",{class:"note"},"All stocks in this group with market cap 500 Cr+, regardless of the RS and setup filters."+RELNOTE+" Research view only, not a trade instruction."));
 }
 
 const pass=x=>x.rs>=minRS&&(setupF==="All"||x.setup===setupF)&&(!q||x.s.toLowerCase().includes(q.toLowerCase()));
@@ -295,3 +328,4 @@ function render(){
 load();setInterval(load,5*60*1000);
 </script>
 </body>
+</html>
