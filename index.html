@@ -56,7 +56,7 @@ svg text{font:10px "IBM Plex Sans",sans-serif;fill:var(--ink)}
 const COL={LEADING:"var(--lead)",STRENGTHENING:"var(--str)",WEAKENING:"var(--weak)",WEAKEST:"var(--worst)"};
 const ACT=["Breakout","Near breakout","Pullback","Early recovery"];
 const RSF=[0,60,70,80,90],SETF=["All",...ACT];
-let D=null,S=null,tab="rot",cat="All",st="All",sortK="score",sortDir=-1,minRS=0,setupF="All",grp="All",q="",sS="rs",dS=-1,lim=200,gk="All",gp="All",gS="rs",gD=-1;
+let D=null,S=null,tab="rot",cat="All",st="All",sortK="score",sortDir=-1,minRS=0,setupF="All",grp="All",q="",sS="rs",dS=-1,lim=200,gk="All",gp="All",gS="rs",gD=-1,qk="Index",qp="All";
 const open=new Set(),gopen=new Set(),NS="http://www.w3.org/2000/svg";
 const el=(t,a={},c=[])=>{const e=document.createElement(t);for(const k in a)k==="class"?e.className=a[k]:e.setAttribute(k,a[k]);[].concat(c).forEach(x=>{if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)))});return e};
 const sv=(t,a={},c=[])=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);[].concat(c).forEach(x=>{if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)))});return e};
@@ -96,12 +96,39 @@ function snap(){
   return g;
 }
 function quad(rows){
-  const W=360,H=300,P=28,ax=Math.max(1,...rows.map(r=>Math.abs(r.m)))*1.15,ay=Math.max(1,...rows.map(r=>Math.abs(r.m_chg)))*1.15;
+  const W=360,H=340,P=28,ax=Math.max(1,...rows.map(r=>Math.abs(r.m)))*1.15,ay=Math.max(1,...rows.map(r=>Math.abs(r.m_chg)))*1.15;
   const X=v=>P+(v+ax)/(2*ax)*(W-2*P),Y=v=>H-P-(v+ay)/(2*ay)*(H-2*P),s=sv("svg",{viewBox:`0 0 ${W} ${H}`,width:"100%"});
   s.append(sv("line",{x1:X(0),y1:P/2,x2:X(0),y2:H-P/2,stroke:"var(--line)"}),sv("line",{x1:P/2,y1:Y(0),x2:W-P/2,y2:Y(0),stroke:"var(--line)"}));
   [["Strengthening",16,20,"start"],["Leading",W-16,20,"end"],["Weakest",16,H-8,"start"],["Weakening",W-16,H-8,"end"]].forEach(([t,x,y,a])=>s.append(sv("text",{x,y,"text-anchor":a,style:"fill:var(--mute)"},t)));
-  rows.forEach(r=>s.append(sv("circle",{cx:X(r.m),cy:Y(r.m_chg),r:5,fill:COL[r.status]||"var(--mute)"}),sv("text",{x:X(r.m)+7,y:Y(r.m_chg)+3},r.name)));
+  const placed=[];
+  rows.forEach(r=>{
+    const cx=X(r.m),cy=Y(r.m_chg),w=r.name.length*5.4,left=cx+7+w>W-4;
+    const x1=left?cx-7-w:cx+7,x2=left?cx-7:cx+7+w;let ly=cy+3;
+    for(const off of [0,11,-11,22,-22,33,-33]){const y=cy+3+off;if(!placed.some(b=>x1<b.x2&&x2>b.x1&&Math.abs(y-b.y)<10)){ly=y;break}}
+    placed.push({x1,x2,y:ly});
+    s.append(sv("circle",{cx,cy,r:5,fill:COL[r.status]||"var(--mute)"}),sv("text",{x:left?cx-7:cx+7,y:ly,"text-anchor":left?"end":"start"},r.name));
+  });
   return el("div",{class:"card"},[s]);
+}
+function quadSection(app){
+  app.append(el("h2",{},"Leadership and momentum"));
+  const has=S&&S.groups_summary;
+  app.append(bar(["Index"].concat(has?["Sector","Sub-sector","Theme","Industry"]:[]),qk,v=>{qk=v;qp="All"},k=>k==="Index"?"Index groups":k));
+  let rows;
+  if(qk==="Index"||!has)rows=D.sectors||[];
+  else{
+    rows=S.groups_summary.filter(r=>r.kind===qk&&(qp==="All"||r.parent===qp)).map(r=>({name:r.name,m:r.m,m_chg:r.m_chg,status:r.status,score:r.rs}));
+    if(qk==="Sub-sector"){
+      const ps=[...new Set(S.groups_summary.filter(r=>r.kind==="Sub-sector").map(r=>r.parent))].sort();
+      const sel=el("select",{},[el("option",{value:"All"},"All parent sectors"),...ps.map(p=>el("option",{value:p},p))]);
+      sel.value=qp;sel.onchange=()=>{qp=sel.value;render()};app.append(el("div",{class:"tools"},sel));
+    }
+  }
+  rows=rows.filter(r=>r.m!=null&&r.m_chg!=null).sort((a,b)=>(b.score??0)-(a.score??0));
+  const total=rows.length;rows=rows.slice(0,40);
+  if(!rows.length){app.append(el("p",{class:"note"},"No momentum data for this view yet. Run the workflow once with the new scanner."));return}
+  app.append(quad(rows));
+  app.append(el("p",{class:"note"},"Right means stronger 1-month return, up means momentum is improving."+(total>40?" Showing the top 40 of "+total+" by score.":"")+" Research view only, not a trade instruction."));
 }
 
 const pass=x=>x.rs>=minRS&&(setupF==="All"||x.setup===setupF)&&(!q||x.s.toLowerCase().includes(q.toLowerCase()));
@@ -119,8 +146,13 @@ function stockTable(list,flat){
   return el("table",{},[el("thead",{},head),el("tbody",{},rows)]);
 }
 
+function allRows(){
+  const base=D.sectors||[],have=new Set(base.map(r=>r.name.toLowerCase()));
+  const extra=((S&&S.groups_summary)||[]).filter(r=>!have.has(r.name.toLowerCase())).map(r=>({name:r.name,category:r.kind,parent:r.parent,d:r.d,w:r.w,m:r.m,q:r.q,m_chg:r.m_chg,score:r.rs,status:r.status,stock:1}));
+  return base.concat(extra);
+}
 function rotation(app){
-  let rows=D.sectors||[];
+  let rows=allRows();
   app.append(bar(["All",...new Set(rows.map(r=>r.category).filter(Boolean))],cat,v=>cat=v));
   app.append(bar(["All","LEADING","STRENGTHENING","WEAKENING","WEAKEST"],st,v=>st=v,c=>c==="All"?"All states":c[0]+c.slice(1).toLowerCase()));
   rows=rows.filter(r=>(cat==="All"||r.category===cat)&&(st==="All"||r.status===st));
@@ -131,7 +163,7 @@ function rotation(app){
   rows.forEach(r=>{
     const list=S?S.stocks.filter(x=>inGrp(x,r.name)):[],isOpen=open.has(r.name);
     const tr=el("tr",{class:"grp"},[
-      el("td",{},[(isOpen?"▾ ":"▸ ")+r.name,el("small",{},[r.category||"",r.close!=null?" · "+n(r.close):"",S?" · "+list.length+" stocks":""].join(""))]),
+      el("td",{},[(isOpen?"▾ ":"▸ ")+r.name,el("small",{},[r.category||"",r.parent?" · "+r.parent:"",r.close!=null?" · "+n(r.close):"",r.stock?" · from stocks":"",S?" · "+list.length+" stocks":""].join(""))]),
       ...["d","w","m","q","m_chg"].map(k=>el("td",{class:cl(r[k])},sg(r[k]))),el("td",{},n(r.score,1)),
       el("td",{},el("span",{class:"tag",style:"color:"+(COL[r.status]||"inherit")},r.status||"–"))]);
     tr.onclick=()=>{isOpen?open.delete(r.name):open.add(r.name);render()};body.push(tr);
@@ -142,9 +174,8 @@ function rotation(app){
     }
   });
   app.append(el("div",{class:"wrap"},el("table",{},[el("thead",{},head),el("tbody",{},body)])));
-  app.append(el("p",{class:"note"},"Tap a group to open its stocks, tap a stock to open its TradingView chart. Tap a column heading to sort. M chg is the change in monthly return versus the month before."));
-  const all=(D.sectors||[]).filter(r=>r.m!=null&&r.m_chg!=null);
-  if(all.length){app.append(el("h2",{},"Leadership and momentum"),quad(all))}
+  app.append(el("p",{class:"note"},"Tap a group to open its stocks, tap a stock to open its TradingView chart. Tap a column heading to sort. M chg is the change in monthly return versus the month before. Rows marked from stocks use the median return of the stocks in that group (market cap 500 Cr+); the others use the index."));
+  quadSection(app);
 }
 
 function groups(app){
