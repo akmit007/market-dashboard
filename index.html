@@ -1,14 +1,5 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Download index.html</title>
-<style>body{font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#f3f5f8}
-button{font:inherit;font-size:16px;font-weight:600;padding:14px 28px;border:0;border-radius:10px;background:#1b4f9c;color:#fff;cursor:pointer}
-button:hover{background:#163f7d}</style></head>
-<body>
-<button id="dl">⬇ Download index.html</button>
-<script>
-const code = `<!DOCTYPE html>
-<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -400,17 +391,6 @@ function render(){
   tab==="rot"?rotation(app):stocks(app);
 }
 load();setInterval(load,5*60*1000);
-<\/script>
-</body>
-</html>`;
-document.getElementById("dl").onclick = () => {
-  const blob = new Blob([code], {type:"text/html;charset=utf-8"});
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "index.html";
-  a.click();
-  URL.revokeObjectURL(a.href);
-};
 </script>
 </body>
 </html>
