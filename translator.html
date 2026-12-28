@@ -28,7 +28,7 @@ button:disabled{opacity:.5;cursor:default;transform:none;box-shadow:none}
 button.primary{background:var(--grad);border:none;color:#fff;font-weight:700;box-shadow:0 8px 18px rgba(37,99,235,.28)}
 button.danger{background:#fee2e2;border-color:#fecaca;color:#b91c1c;font-weight:700}
 button.sm{padding:6px 10px;font-size:.8rem}
-input[type=text],textarea,select{width:100%;font:inherit;font-size:.95rem;padding:10px 12px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:var(--text)}
+input[type=text],input[type=password],textarea,select{width:100%;font:inherit;font-size:.95rem;padding:10px 12px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:var(--text)}
 input:focus,textarea:focus,select:focus{outline:none;border-color:#7c3aed;box-shadow:0 0 0 3px rgba(124,58,237,.16)}
 textarea{min-height:200px;resize:vertical}
 .dropzone{border:2px dashed #8b5cf6;border-radius:14px;padding:20px 14px;text-align:center;background:linear-gradient(180deg,#faf5ff 0%,#eff6ff 100%)}
@@ -63,13 +63,18 @@ details.opts summary{cursor:pointer;font-weight:700;color:var(--accent)}
 .reader-overlay.dark button:not(#themeBtn):not(.primary){background:#1e293b;color:#f8fafc;border-color:#475569}
 .reader-body{flex:1;overflow:auto;margin-top:8px;background:#fff;color:#0f172a;border:1px solid #ddd6fe;border-radius:14px;padding:12px 14px;font-size:1.06rem;line-height:1.68;box-shadow:0 10px 26px rgba(15,23,42,.12)}
 .reader-overlay.dark .reader-body{background:#0f172a;color:#f1f5f9;border-color:#334155}
-.para{padding:6px 8px;border-radius:10px;margin-bottom:6px;cursor:pointer}
+.para{position:relative;padding:6px 46px 6px 8px;border-radius:10px;margin-bottom:6px;cursor:pointer}
 .para.active{background:rgba(124,58,237,.14);outline:2px solid rgba(124,58,237,.35)}
 .para.found{background:rgba(245,158,11,.28)}
 .para .en{font-size:.84em;color:#64748b;margin-bottom:2px}
 .reader-overlay.dark .para .en{color:#94a3b8}
 .spk{font-weight:800;color:#6d28d9}
 .reader-overlay.dark .spk{color:#c4b5fd}
+.skipb{position:absolute;right:6px;top:6px;padding:2px 8px!important;font-size:.78rem!important;border-radius:8px!important}
+.para.skipped{opacity:.45}
+.para.skipped .txt{text-decoration:line-through}
+button.playing{background:linear-gradient(135deg,#16a34a,#22c55e)!important;color:#fff!important;border:none!important;box-shadow:0 8px 18px rgba(22,163,74,.3)}
+button.resume{background:linear-gradient(135deg,#f59e0b,#f97316)!important;color:#fff!important;border:none!important;box-shadow:0 8px 18px rgba(245,158,11,.3)}
 </style>
 </head>
 <body>
@@ -131,6 +136,12 @@ details.opts summary{cursor:pointer;font-weight:700;color:var(--accent)}
         <label class="chk"><input id="finChk" type="checkbox" checked /> Finance shabd English me hi rakho (neeche ki list)</label>
         <textarea id="termsArea" style="min-height:90px;" placeholder="EBITDA, PAT, margin, guidance"></textarea>
         <div><button id="resetTermsBtn" class="sm" type="button">List default par lao</button></div>
+        <hr style="width:100%;border:none;border-top:1px solid #e2e8f0;" />
+        <strong>✨ AI Summary ke liye Gemini key (free, optional)</strong>
+        <input id="gkey" type="password" placeholder="Google AI Studio se free API key" />
+        <label class="chk"><input id="saveKeyChk" type="checkbox" /> Is device par key save rakho (shared phone par off rakhein)</label>
+        <div class="row"><select id="gmodel" style="flex:1;min-width:180px;"></select><button id="gmodelBtn" class="sm" type="button">Model list laao</button></div>
+        <div class="status">Key sirf tumhare browser me rehti hai aur sirf Google ko jati hai. aistudio.google.com par Google login karke "Get API key" se free milti hai (card nahi). Free limit chhoti hai aur model ke naam badalte rehte hain, isliye "Model list laao" dabao. Key na ho to "Smart summary (bina key)" chalega.</div>
       </div>
     </details>
   </div>
@@ -139,12 +150,27 @@ details.opts summary{cursor:pointer;font-weight:700;color:var(--accent)}
     <div class="row" style="justify-content:space-between;">
       <strong>Auto-highlights (keyword based, AI summary nahi)</strong>
       <div class="row" style="width:auto;">
+        <button id="hlPlayBtn" class="sm primary" type="button">▶ सुनो</button>
         <button id="qaBtn" class="sm" type="button">Q&amp;A पर जाएँ</button>
         <button id="hlTransBtn" class="sm primary" type="button">हिंदी में</button>
       </div>
     </div>
     <div id="hlMeta" class="status"></div>
     <div id="hlList"></div>
+  </div>
+
+  <div class="card hidden" id="sumCard">
+    <div class="row" style="justify-content:space-between;">
+      <strong>Summary (हिंदी)</strong>
+      <div class="row" style="width:auto;">
+        <button id="aiSumBtn" class="sm primary" type="button">✨ AI Summary</button>
+        <button id="smartSumBtn" class="sm" type="button">📝 Smart summary (bina key)</button>
+        <button id="sumPlayBtn" class="sm primary" type="button">▶ सुनो</button>
+        <button id="sumCopyBtn" class="sm" type="button">Copy</button>
+      </div>
+    </div>
+    <div id="sumMsg" class="status"></div>
+    <textarea id="sumArea" style="min-height:170px;" placeholder="Summary yahan aayegi..."></textarea>
   </div>
 
   <div class="grid">
@@ -167,7 +193,7 @@ details.opts summary{cursor:pointer;font-weight:700;color:var(--accent)}
           <button id="copyBtn" class="sm" type="button">Copy</button>
           <button id="dlTxtBtn" class="sm" type="button">.txt</button>
           <button id="dlHtmlBtn" class="sm" type="button">.html (dono bhasha)</button>
-          <button id="fullscreenHindiBtn" class="sm" type="button">⛶ Full Screen</button>
+          <button id="fullscreenHindiBtn" type="button">⛶ Full Screen</button>
         </div>
       </div>
       <div class="row" style="margin-bottom:8px;">
@@ -196,6 +222,16 @@ details.opts summary{cursor:pointer;font-weight:700;color:var(--accent)}
           <button id="prevChunkBtn" type="button">◀ पिछला</button>
           <button id="nextChunkBtn" type="button">अगला ▶</button>
         </div>
+        <div class="row" style="margin-top:6px;justify-content:space-between;">
+          <button id="prevParaBtn" type="button">⏮ पिछला paragraph</button>
+          <button id="nextParaBtn" type="button">अगला paragraph ⏭</button>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <select id="expSelect" style="width:auto;padding:6px 10px;"><option value="0">Bhaav: off</option><option value="1" selected>Bhaav: halka</option><option value="2">Bhaav: zyada</option></select>
+          <select id="scopeSelect" style="width:auto;padding:6px 10px;"><option value="all">Poora sunao</option><option value="prep">Sirf management ke bayan</option><option value="qa">Sirf Q&amp;A</option></select>
+          <label class="chk"><input id="modChk" type="checkbox" checked /> Moderator skip</label>
+          <label class="chk"><input id="nameChk" type="checkbox" checked /> Speaker ka naam bolo</label>
+        </div>
         <div class="row" style="margin-top:8px;">
           <label class="chk"><input id="bgChk" type="checkbox" /> Background trick (sirf phone awaaz)</label>
           <label class="chk"><input id="wakeChk" type="checkbox" /> Screen on rakho</label>
@@ -203,6 +239,7 @@ details.opts summary{cursor:pointer;font-weight:700;color:var(--accent)}
             <option value="0">Sleep timer: off</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option>
           </select>
         </div>
+        <div class="status">Full Screen reader me har paragraph ke saath 🚫 button hai: use dabao to wo paragraph audio me skip ho jayega. Bhaav = awaaz ka utaar-chadhaav (sawal par upar, alag speaker ki alag awaaz, paragraph ke beech ruk kar).</div>
         <div id="ttsHint" class="status"></div>
       </div>
     </div>
@@ -214,6 +251,8 @@ details.opts summary{cursor:pointer;font-weight:700;color:var(--accent)}
     <span id="readerTitle" class="reader-title">Hindi Reader</span>
     <button id="readerSpeakBtn" class="primary" type="button">▶ Play</button>
     <button id="readerPauseBtn" type="button">Pause</button>
+    <button id="rdPrevPara" type="button">⏮</button>
+    <button id="rdNextPara" type="button">⏭</button>
     <button id="modeBtn" type="button">हिंदी</button>
     <button id="qaReaderBtn" type="button">Q&amp;A</button>
     <input id="rdSearch" type="text" placeholder="खोजें" />
@@ -236,6 +275,7 @@ function splitParas(t) { return (t || "").split(/\n\s*\n/).map(function (x) { re
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 function lsGet(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
 
 /* ============ elements ============ */
 var statusMsg = $("statusMsg"), origArea = $("origArea"), hindiArea = $("hindiArea"), sourceText = $("sourceText");
@@ -420,6 +460,7 @@ function makeHighlights(paras, qa, spk) {
 
 /* ============ translation (free Google endpoint) ============ */
 var abortFlag = false, ctl = null, slowCount = 0;
+var busyOp = null;
 function mkErr(msg, status) { var e = new Error(msg); if (status) e.status = status; return e; }
 async function engGoogle(text, signal) {
   var base = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=hi&dt=t";
@@ -541,7 +582,24 @@ async function translateBodies(bodies, signal, re) {
 }
 var saveTimer = null;
 var curDoc = { id: null, name: "", pos: 0 };
+var skipSet = {}, docIdx = 0, audioSrc = "doc";
+function paraSkipped(i, origParas) {
+  if (skipSet[i]) return true;
+  if ($("modChk").checked && origParas && origParas[i]) {
+    var sp = splitSpeaker(origParas[i], spkSet);
+    if (sp.label && /^moderator\b/i.test(sp.label)) return true;
+  }
+  return false;
+}
+function toggleSkip(i) {
+  if (skipSet[i]) delete skipSet[i]; else skipSet[i] = true;
+  refreshSkipClasses();
+  if (audioSrc === "doc" && !playing) buildAudioUnits();
+  scheduleSave(false);
+}
+
 async function runTranslation() {
+  if (busyOp) return setStatus("Abhi " + busyOp + " chal raha hai. Pehle use poora ya stop hone do.", true);
   var orig = splitParas(origArea.value);
   if (!orig.length) return setStatus("पहले PDF या text load करें।", true);
   var hi = splitParas(hindiArea.value);
@@ -562,6 +620,7 @@ async function runTranslation() {
     cur.push(it); curLen += it.len;
   });
   if (cur.length) queue.push(cur);
+  busyOp = "translation";
   abortFlag = false; ctl = new AbortController(); slowCount = 0;
   $("translateBtn").disabled = true; $("stopBtn").classList.remove("hidden");
   var done = 0, failed = 0, lastPaint = 0, conc = 3, active = 0, netFails = 0, netBlocked = false, lastErr = "";
@@ -593,8 +652,12 @@ async function runTranslation() {
       await sleep(120);
     }
   }
-  var workers = []; for (var w = 0; w < conc; w++) workers.push(worker());
-  await Promise.all(workers);
+  try {
+    var workers = []; for (var w = 0; w < conc; w++) workers.push(worker());
+    await Promise.all(workers);
+  } finally {
+    busyOp = null;
+  }
   if (!netBlocked && done === 0 && failed > 0 && netFails > 0) netBlocked = true;
   hindiArea.value = hi.join("\n\n");
   $("translateBtn").disabled = false; $("stopBtn").classList.add("hidden"); setProgress(null);
@@ -602,7 +665,8 @@ async function runTranslation() {
   else if (abortFlag) setStatus("रोका गया। बाकी हिस्सा दोबारा 'अनुवाद करें' दबाने पर वहीं से चलेगा।");
   else if (failed) setStatus(failed + " paragraphs fail hue" + (lastErr ? " (" + lastErr + ")" : "") + ". Dobara button dabao, bacha hissa hi translate hoga.", true);
   else setStatus("हिंदी अनुवाद तैयार है।");
-  buildAudioUnits(); renderReaderIfOpen(); scheduleSave(true);
+  if (audioSrc === "doc") buildAudioUnits();
+  renderReaderIfOpen(); scheduleSave(true);
 }
 $("stopBtn").addEventListener("click", function () { abortFlag = true; if (ctl) ctl.abort(); });
 $("translateBtn").addEventListener("click", runTranslation);
@@ -625,16 +689,23 @@ $("testBtn").addEventListener("click", async function () {
 });
 
 /* ============ highlights UI ============ */
-var spkSet = {}, qaIdx = -1, hl = [];
+var spkSet = {}, qaIdx = -1, hl = [], spkOrder = {};
+var CAT_HI = { "Guidance / Outlook": "गाइडेंस और आउटलुक", "Capex / Orders / Capacity": "कैपेक्स, ऑर्डर और क्षमता", "Debt / Cash": "कर्ज़ और कैश", "Numbers": "आँकड़े", "Other": "अन्य बात" };
 function analyzeDoc() {
   var orig = splitParas(origArea.value);
   $("hlCard").classList.toggle("hidden", !orig.length);
+  $("sumCard").classList.toggle("hidden", !orig.length);
   spkSet = $("spkChk").checked ? collectSpeakers(orig) : {};
   qaIdx = $("spkChk").checked ? findQA(orig) : -1;
+  spkOrder = {}; var oi = 0;
+  orig.forEach(function (p) { var m = SPK_BODY.exec(p) || SPK_ONLY.exec(p); if (m && spkSet[m[1]] && spkOrder[m[1]] === undefined) spkOrder[m[1]] = oi++; });
   hl = orig.length ? makeHighlights(orig, qaIdx, spkSet) : [];
   var names = Object.keys(spkSet).slice(0, 6).join(", ");
   $("hlMeta").textContent = orig.length + " paragraphs" + (names ? " · Speakers: " + names : "") + (qaIdx >= 0 ? " · Q&A paragraph " + (qaIdx + 1) + " se shuru" : "");
   $("qaBtn").disabled = qaIdx < 0;
+  renderHl();
+}
+function renderHl() {
   var box = $("hlList"); box.textContent = "";
   hl.forEach(function (h) {
     var d = document.createElement("div"); d.className = "hl-item";
@@ -644,25 +715,151 @@ function analyzeDoc() {
     box.appendChild(d);
   });
 }
-$("hlTransBtn").addEventListener("click", async function () {
-  if (!hl.length) return;
+async function translateHighlights() {
+  if (!hl.length) return false;
+  if (busyOp) { setStatus("Abhi " + busyOp + " chal raha hai.", true); return false; }
+  busyOp = "highlights translation";
   setStatus("Highlights का अनुवाद हो रहा है..."); abortFlag = false; ctl = new AbortController();
   try {
-    var re = buildTermsRe();
-    var out = await translateBodies(hl.map(function (h) { return h.t; }), ctl.signal, re);
+    var out = await translateBodies(hl.map(function (h) { return h.t; }), ctl.signal, buildTermsRe());
     out.forEach(function (o, i) { hl[i].hi = o; });
-    var box = $("hlList"); box.textContent = "";
-    hl.forEach(function (h) {
-      var d = document.createElement("div"); d.className = "hl-item";
-      var c = document.createElement("div"); c.className = "hl-cat"; c.textContent = h.cat; d.appendChild(c);
-      var t = document.createElement("div"); t.textContent = h.t; d.appendChild(t);
-      var x = document.createElement("div"); x.className = "hl-hi"; x.textContent = h.hi; d.appendChild(x);
-      box.appendChild(d);
-    });
-    setStatus("Highlights हिंदी में तैयार हैं।");
-  } catch (e) { setStatus("Highlights translate nahi hue: " + e.message, true); }
-});
+    renderHl(); setStatus("Highlights हिंदी में तैयार हैं।"); return true;
+  } catch (e) { setStatus("Highlights translate nahi hue: " + e.message, true); return false; }
+  finally { busyOp = null; }
+}
+$("hlTransBtn").addEventListener("click", translateHighlights);
 $("qaBtn").addEventListener("click", function () { if (qaIdx >= 0) openReader(splitParas(hindiArea.value).length === splitParas(origArea.value).length ? "hindi" : "orig", qaIdx); });
+
+/* ============ summary: Gemini (free key) or offline smart summary ============ */
+function setSumMsg(m, err) { $("sumMsg").textContent = m; $("sumMsg").className = err ? "status error" : "status"; }
+var gModels = [], memKey = "";
+var saveKey = lsGet("pht_save_key", "0") === "1";
+$("saveKeyChk").checked = saveKey;
+function getGKey() { return saveKey ? lsGet("pht_gkey", "") : memKey; }
+function setGKey(v) {
+  v = (v || "").trim();
+  if (saveKey) { lsSet("pht_gkey", v); memKey = ""; }
+  else { memKey = v; lsDel("pht_gkey"); }
+}
+$("gkey").value = saveKey ? lsGet("pht_gkey", "") : "";
+$("gkey").addEventListener("input", function () { setGKey($("gkey").value); gModels = []; });
+$("saveKeyChk").addEventListener("change", function () {
+  saveKey = $("saveKeyChk").checked;
+  lsSet("pht_save_key", saveKey ? "1" : "0");
+  if (saveKey) { lsSet("pht_gkey", ($("gkey").value || memKey || "").trim()); }
+  else { memKey = ($("gkey").value || getGKey() || "").trim(); lsDel("pht_gkey"); }
+});
+function fillModels(list) {
+  var sel = $("gmodel"), saved = lsGet("pht_gmodel", ""); sel.innerHTML = "";
+  var all = list.slice(); if (saved && all.indexOf(saved) < 0) all.unshift(saved);
+  if (!all.length) all = ["gemini-2.5-flash"];
+  all.forEach(function (m) { var o = document.createElement("option"); o.value = m; o.textContent = m; if (m === saved) o.selected = true; sel.appendChild(o); });
+  if (!saved) sel.value = all[0];
+}
+fillModels([]);
+$("gmodel").addEventListener("change", function () { lsSet("pht_gmodel", $("gmodel").value); });
+function modelScore(n) { var v = parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1]); return v - (/lite/i.test(n) ? 0.05 : 0) - (/preview|exp/i.test(n) ? 0.02 : 0); }
+async function gListModels() {
+  var key = getGKey(); if (!key) throw mkErr("Pehle Gemini key daalo");
+  var res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100", { headers: { "x-goog-api-key": key } });
+  if (!res.ok) { var d0 = await res.json().catch(function () { return {}; }); throw mkErr((d0.error && d0.error.message) || ("HTTP " + res.status), res.status); }
+  var d = await res.json();
+  var names = (d.models || []).filter(function (m) { return (m.supportedGenerationMethods || []).indexOf("generateContent") >= 0; }).map(function (m) { return m.name.replace(/^models\//, ""); });
+  names = names.filter(function (n) { return /flash/i.test(n) && !/image|tts|live|embed|audio|robot|computer|native|thinking-exp/i.test(n); });
+  names.sort(function (a, b) { return modelScore(b) - modelScore(a); });
+  return names;
+}
+$("gmodelBtn").addEventListener("click", async function () {
+  try { setSumMsg("Model list aa rahi hai..."); gModels = await gListModels(); fillModels(gModels); setSumMsg(gModels.length + " models mile. Upar se koi bhi chalega; pehla fail hua to agle khud try honge."); }
+  catch (e) { setSumMsg("Model list nahi mili: " + (e.message || e), true); }
+});
+async function callGemini(prompt, onStep) {
+  var key = getGKey(); if (!key) throw mkErr("Gemini key nahi hai");
+  if (!gModels.length) { try { gModels = await gListModels(); fillModels(gModels); } catch (e) { if (e.status === 400 || e.status === 401 || e.status === 403) { e.fatal = true; throw e; } } }
+  var chosen = $("gmodel").value, list = []; if (chosen) list.push(chosen);
+  gModels.forEach(function (m) { if (list.indexOf(m) < 0) list.push(m); });
+  if (!list.length) list.push("gemini-2.5-flash");
+  var last = null;
+  for (var i = 0; i < Math.min(list.length, 4); i++) {
+    if (onStep) onStep(list[i]);
+    try {
+      var res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + list[i] + ":generateContent", { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.3 } }) });
+      var d = await res.json().catch(function () { return {}; });
+      if (!res.ok) {
+        var msg = (d.error && d.error.message) || ("HTTP " + res.status), er = mkErr(msg, res.status);
+        if (res.status === 401 || res.status === 403 || (res.status === 400 && /API key|FAILED_PRECONDITION|not available in your country/i.test(msg))) er.fatal = true;
+        throw er;
+      }
+      var text = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map(function (p) { return p.text || ""; }).join("");
+      if (!text.trim()) throw mkErr("Khali jawab (" + ((d.promptFeedback && d.promptFeedback.blockReason) || "no text") + ")");
+      lsSet("pht_gmodel", list[i]); return text;
+    } catch (e) { last = e; if (e.fatal) throw e; }
+  }
+  throw last;
+}
+function cleanSummary(t) {
+  return String(t).replace(/\r/g, "").replace(/\*\*|__/g, "").replace(/^#{1,6}\s*/gm, "").replace(/^\s*[*\-•]\s+/gm, "• ").replace(/\n{3,}/g, "\n\n").trim();
+}
+var SUM_PROMPT = "आप भारतीय शेयर बाज़ार के एक विश्लेषक हैं। नीचे एक कंपनी की earnings concall का transcript (English) है। इसका हिंदी में सरल और सटीक सारांश बनाइए।\nनियम: सिर्फ़ transcript में दिए तथ्य और आँकड़े लिखें, अपनी तरफ़ से कुछ न जोड़ें। आँकड़े (₹, %, करोड़) जैसे हैं वैसे रखें। जो जानकारी transcript में न हो उसे 'transcript में नहीं बताया' लिखें। EBITDA, PAT, margin, guidance, capex जैसे शब्द English में रखें।\nफ़ॉर्मेट: हर सेक्शन का शीर्षक अलग लाइन पर, उसके नीचे छोटे बुलेट (• से शुरू)। सेक्शन:\n1. कंपनी और तिमाही\n2. मुख्य नतीजे (Revenue, EBITDA और margin, PAT)\n3. Management की guidance और outlook\n4. Capex, orders और capacity\n5. Debt और cash flow\n6. Analysts के मुख्य सवाल और management के जवाब\n7. जोखिम और चिंताएँ\n8. Management का tone (positive या cautious) और एक पंक्ति का निष्कर्ष\n\nTranscript:\n";
+async function aiSummary() {
+  var orig = origArea.value.trim(); if (!orig) return setSumMsg("पहले concall load करो।", true);
+  if (!getGKey()) return setSumMsg("AI Summary ke liye Options me free Gemini key daalo. Key na ho to 'Smart summary (bina key)' dabao.", true);
+  if (busyOp) return setSumMsg("Abhi " + busyOp + " chal raha hai.", true);
+  busyOp = "AI summary";
+  setSumMsg("AI summary बन रही है...");
+  try {
+    var truncated = orig.length > 120000;
+    var t = await callGemini(SUM_PROMPT + orig.slice(0, 120000), function (m) { setSumMsg("AI summary बन रही है (" + m + ")..."); });
+    $("sumArea").value = cleanSummary(t); scheduleSave(false);
+    setSumMsg("AI summary तैयार है (Gemini)" + (truncated ? " — lamba transcript 120k chars tak trim kiya gaya" : "") + ". AI galti kar sakta hai, numbers asli transcript se milana.");
+  } catch (e) { setSumMsg("AI summary nahi bani: " + ((e && e.message) || e) + (e && e.status === 429 ? " (free limit khatam; thodi der baad ya 'Smart summary' try karo)" : ""), true); }
+  finally { busyOp = null; }
+}
+var STOP = new Set("the and for with that this are was were been have has had not but you your our their they them will can would should could from into over under about more most other which who what when where how there here very just also than then its it's is of to in on as at by be or an we i a".split(" "));
+function toks(s) { return (s.toLowerCase().match(/[a-z][a-z\-]{2,}/g) || []).filter(function (w) { return !STOP.has(w); }); }
+function textRank(sents, k) {
+  var n = sents.length; if (n <= k) return sents.map(function (_, i) { return i; });
+  var tf = sents.map(function (s) { var m = {}; toks(s).forEach(function (w) { m[w] = (m[w] || 0) + 1; }); return m; }), df = {};
+  tf.forEach(function (m) { Object.keys(m).forEach(function (w) { df[w] = (df[w] || 0) + 1; }); });
+  var vec = tf.map(function (m) { var v = {}, nm = 0; Object.keys(m).forEach(function (w) { var x = (1 + Math.log(m[w])) * Math.log(1 + n / df[w]); v[w] = x; nm += x * x; }); nm = Math.sqrt(nm) || 1; Object.keys(v).forEach(function (w) { v[w] /= nm; }); return v; });
+  var inv = {}, W = [], i, a, b; vec.forEach(function (v, j) { Object.keys(v).forEach(function (w) { (inv[w] = inv[w] || []).push(j); }); });
+  for (i = 0; i < n; i++) W.push({});
+  Object.keys(inv).forEach(function (w) { var L = inv[w]; if (L.length > 60) return; for (a = 0; a < L.length; a++) for (b = a + 1; b < L.length; b++) { var x = L[a], y = L[b], s = vec[x][w] * vec[y][w]; W[x][y] = (W[x][y] || 0) + s; W[y][x] = (W[y][x] || 0) + s; } });
+  var out = W.map(function (r) { var t = 0; Object.keys(r).forEach(function (j) { t += r[j]; }); return t || 1; }), pr = new Array(n).fill(1 / n);
+  for (var it = 0; it < 25; it++) { var np = new Array(n).fill(0.15 / n); for (i = 0; i < n; i++) Object.keys(W[i]).forEach(function (j) { np[j] += 0.85 * pr[i] * W[i][j] / out[i]; }); pr = np; }
+  return pr.map(function (v, j) { return [v, j]; }).sort(function (x, y) { return y[0] - x[0]; }).slice(0, k).map(function (x) { return x[1]; });
+}
+async function smartSummary() {
+  var orig = splitParas(origArea.value); if (!orig.length) return setSumMsg("पहले concall load करो।", true);
+  if (busyOp) return setSumMsg("Abhi " + busyOp + " chal raha hai.", true);
+  busyOp = "smart summary";
+  setSumMsg("Smart summary बन रही है...");
+  try {
+    var sents = [];
+    orig.forEach(function (p, pi) { splitSentences(splitSpeaker(p, spkSet).body).forEach(function (s) { if (s.length >= 45 && s.length <= 420 && !JUNK.test(s)) sents.push({ t: s, p: pi, qa: qaIdx >= 0 && pi >= qaIdx, q: /\?\s*$/.test(s) }); }); });
+    var pool = sents.filter(function (x) { return sentScore(x.t) >= 2 || x.q; }); if (pool.length < 8) pool = sents;
+    if (pool.length > 500) pool = pool.sort(function (a, b) { return sentScore(b.t) - sentScore(a.t); }).slice(0, 500).sort(function (a, b) { return a.p - b.p; });
+    var hasQA = qaIdx >= 0, prep = pool.filter(function (x) { return !x.qa; }), qs = pool.filter(function (x) { return x.qa && x.q; }), ans = pool.filter(function (x) { return x.qa && !x.q; });
+    var pick = textRank(prep.map(function (x) { return x.t; }), hasQA ? 10 : 14).map(function (i) { return prep[i]; }).sort(function (a, b) { return a.p - b.p; });
+    var qPick = qs.sort(function (a, b) { return sentScore(b.t) * 100 + b.t.length - (sentScore(a.t) * 100 + a.t.length); }).slice(0, 4).sort(function (a, b) { return a.p - b.p; });
+    var aPick = textRank(ans.map(function (x) { return x.t; }), 5).map(function (i) { return ans[i]; }).sort(function (a, b) { return a.p - b.p; });
+    var items = pick.map(function (x) { return { sec: 0, t: x.t }; }).concat(qPick.map(function (x) { return { sec: 1, t: x.t, tag: "सवाल: " }; })).concat(aPick.map(function (x) { return { sec: 1, t: x.t, tag: "जवाब/बात: " }; }));
+    if (!items.length) return setSumMsg("Summary ke liye kaafi text nahi mila.", true);
+    abortFlag = false; ctl = new AbortController(); var re = buildTermsRe(), hiOut = [], group = [], glen = 0, g;
+    function flushGroup() { return group.length ? translateBodies(group.map(function (x) { return x.t; }), ctl.signal, re).then(function (o) { o.forEach(function (v) { hiOut.push(v); }); group = []; glen = 0; }) : Promise.resolve(); }
+    for (g = 0; g < items.length; g++) { if (glen + items[g].t.length > 1400 && group.length) await flushGroup(); group.push(items[g]); glen += items[g].t.length; }
+    await flushGroup();
+    var s0 = [], s1 = []; items.forEach(function (it, i) { (it.sec === 0 ? s0 : s1).push("• " + (it.tag || "") + hiOut[i]); });
+    var text = "मुख्य बातें (management के बयान से)\n" + s0.join("\n") + (s1.length ? "\n\nQ&A की झलक\n" + s1.join("\n") : "");
+    $("sumArea").value = text; scheduleSave(false);
+    setSumMsg("Smart summary तैयार है (keyword aur ranking se chuni gayi baatein, AI nahi). Behtar summary ke liye Gemini key lagao.");
+  } catch (e) { setSumMsg("Summary nahi bani: " + ((e && e.message) || e), true); }
+  finally { busyOp = null; }
+}
+$("aiSumBtn").addEventListener("click", aiSummary);
+$("smartSumBtn").addEventListener("click", smartSummary);
+$("sumCopyBtn").addEventListener("click", async function () { try { await navigator.clipboard.writeText($("sumArea").value); setSumMsg("Summary copy हो गई।"); } catch (e) { $("sumArea").select(); document.execCommand("copy"); } });
+$("sumArea").addEventListener("input", function () { if (!playing && audioSrc === "sum") buildAudioUnits(); scheduleSave(false); });
 
 /* ============ loading documents ============ */
 var lastPdfBuf = null;
@@ -679,9 +876,9 @@ async function extractPdfBuffer(buf) {
   return { paras: pagesToParas(pages, { dropHF: $("hfChk").checked }), pages: pdf.numPages, chars: chars };
 }
 function loadParas(name, paras, note) {
-  origArea.value = paras.join("\n\n"); hindiArea.value = "";
+  origArea.value = paras.join("\n\n"); hindiArea.value = ""; skipSet = {}; docIdx = 0; uIdx = 0; $("sumArea").value = ""; setSumMsg("");
   curDoc = { id: hash(name + "|" + origArea.value.slice(0, 3000) + origArea.value.length), name: name, pos: 0 };
-  analyzeDoc(); buildAudioUnits();
+  audioSrc = "doc"; analyzeDoc(); buildAudioUnits();
   setStatus(note || "Load हो गया।"); scheduleSave(false);
 }
 $("pdfInput").addEventListener("change", async function (e) {
@@ -747,7 +944,7 @@ $("fetchUrlBtn").addEventListener("click", async function () {
     }
   } catch (err) { setStatus("Link nahi khula (" + err.message + "). PDF download karke 'PDF फ़ाइल' se upload karo.", true); }
 });
-sourceText.addEventListener("input", function () { origArea.value = textToParas(sourceText.value).join("\n\n"); hindiArea.value = ""; curDoc = { id: hash("paste|" + origArea.value.slice(0, 3000) + origArea.value.length), name: "Pasted text", pos: 0 }; analyzeDoc(); buildAudioUnits(); scheduleSave(false); });
+sourceText.addEventListener("input", function () { origArea.value = textToParas(sourceText.value).join("\n\n"); hindiArea.value = ""; skipSet = {}; curDoc = { id: hash("paste|" + origArea.value.slice(0, 3000) + origArea.value.length), name: "Pasted text", pos: 0 }; audioSrc = "doc"; analyzeDoc(); buildAudioUnits(); scheduleSave(false); });
 origArea.addEventListener("change", function () { analyzeDoc(); });
 $("demoBtn").addEventListener("click", function () {
   var demo = "Moderator: Ladies and gentlemen, good day and welcome to the Q3 FY25 earnings conference call of Sample Industries Limited.\n\nMr. Rajesh Kumar - CEO: Thank you. Revenue for the quarter was Rs. 1,250 crore, up 18% YoY. EBITDA margin improved by 120 bps to 17.5%. We expect FY26 revenue growth of 15 to 18 percent.\n\nMr. Rajesh Kumar - CEO: Our order book stands at Rs. 4,200 crore and we plan a capex of Rs. 300 crore over the next two years to expand capacity.\n\nMs. Anita Shah - CFO: Net debt reduced to Rs. 180 crore and working capital days improved by 6 days.\n\nModerator: We will now begin the question-and-answer session. The first question comes from Amit Mehta from ABC Securities.\n\nAmit Mehta: Can you explain the margin outlook for next year?\n\nMr. Rajesh Kumar - CEO: We are confident of sustaining margins at around 17 to 18 percent, with guidance for stable raw material prices.\n\nModerator: Thank you. Ladies and gentlemen, that was the last question. Thank you for joining us.";
@@ -781,7 +978,7 @@ async function dbDel(id) { var db = await idb(); return new Promise(function (re
 function scheduleSave(now) { clearTimeout(saveTimer); saveTimer = setTimeout(saveDoc, now ? 50 : 1500); }
 async function saveDoc() {
   if (!curDoc.id || !origArea.value.trim()) return;
-  try { await dbPut({ id: curDoc.id, name: curDoc.name || "Untitled", orig: origArea.value, hi: hindiArea.value, pos: curDoc.pos || 0, date: Date.now() }); } catch (e) {}
+  try { await dbPut({ id: curDoc.id, name: curDoc.name || "Untitled", orig: origArea.value, hi: hindiArea.value, pos: curDoc.pos || 0, skip: Object.keys(skipSet).map(Number), sum: $("sumArea").value, date: Date.now() }); } catch (e) {}
 }
 async function refreshLib() {
   var box = $("libList"); box.textContent = "";
@@ -796,7 +993,7 @@ async function refreshLib() {
     var sm = document.createElement("small"); sm.textContent = new Date(d.date).toLocaleString() + " · Hindi " + pct + "%"; info.appendChild(sm);
     var btns = document.createElement("div"); btns.className = "row"; btns.style.width = "auto";
     var open = document.createElement("button"); open.className = "sm primary"; open.textContent = "Open";
-    open.addEventListener("click", function () { origArea.value = d.orig; hindiArea.value = d.hi; curDoc = { id: d.id, name: d.name, pos: d.pos || 0 }; analyzeDoc(); buildAudioUnits(); uIdx = Math.min(curDoc.pos, Math.max(0, units.length - 1)); updateSliderUI(); $("libCard").classList.add("hidden"); setStatus("Saved document खुल गया।"); });
+    open.addEventListener("click", function () { origArea.value = d.orig; hindiArea.value = d.hi; $("sumArea").value = d.sum || ""; skipSet = {}; (d.skip || []).forEach(function (k) { skipSet[k] = true; }); curDoc = { id: d.id, name: d.name, pos: d.pos || 0 }; audioSrc = "doc"; analyzeDoc(); buildAudioUnits(); uIdx = Math.min(curDoc.pos, Math.max(0, units.length - 1)); docIdx = uIdx; updateSliderUI(); $("libCard").classList.add("hidden"); setStatus("Saved document खुल गया।"); });
     var del = document.createElement("button"); del.className = "sm"; del.textContent = "Delete";
     del.addEventListener("click", async function () { await dbDel(d.id); refreshLib(); });
     btns.appendChild(open); btns.appendChild(del); row.appendChild(info); row.appendChild(btns); box.appendChild(row);
@@ -825,32 +1022,39 @@ $("copyBtn").addEventListener("click", async function () {
 
 /* ============ reader ============ */
 var readerFontSize = 1.06, readerMode = "hi", lastFound = -1;
+function labelNodes(text) {
+  var sp = splitSpeaker(text, spkSet), out = [];
+  if (sp.label) { var b = document.createElement("span"); b.className = "spk"; b.textContent = sp.label; out.push(b); out.push(document.createTextNode(sp.body)); }
+  else out.push(document.createTextNode(text));
+  return out;
+}
+function mkPara(i, inner, o) {
+  var d = document.createElement("div"); d.className = "para" + (paraSkipped(i, o) ? " skipped" : ""); d.setAttribute("data-i", String(i));
+  var b = document.createElement("button"); b.className = "skipb"; b.setAttribute("data-skip", String(i)); b.setAttribute("title", "Audio me skip"); b.textContent = "🚫"; d.appendChild(b);
+  var w = document.createElement("div"); w.className = "txt"; inner.forEach(function (n) { w.appendChild(n); }); d.appendChild(w);
+  return d;
+}
 function renderReader() {
   var o = splitParas(origArea.value), h = splitParas(hindiArea.value), aligned = o.length === h.length && o.length > 0;
   readerText.textContent = "";
-  function addPara(i, text, cls) {
-    var d = document.createElement("div"); d.className = "para"; d.setAttribute("data-i", String(i));
-    var sp = splitSpeaker(text, spkSet);
-    if (sp.label) { var b = document.createElement("span"); b.className = "spk"; b.textContent = sp.label; d.appendChild(b); d.appendChild(document.createTextNode(sp.body)); }
-    else d.appendChild(document.createTextNode(text));
-    return d;
-  }
   if (readerMode === "both" && aligned) {
     o.forEach(function (p, i) {
-      var d = document.createElement("div"); d.className = "para"; d.setAttribute("data-i", String(i));
-      var en = document.createElement("div"); en.className = "en"; en.textContent = p; d.appendChild(en);
-      var sp = splitSpeaker(h[i], spkSet), hi = document.createElement("div");
-      if (sp.label) { var b = document.createElement("span"); b.className = "spk"; b.textContent = sp.label; hi.appendChild(b); hi.appendChild(document.createTextNode(sp.body)); } else hi.textContent = h[i];
-      d.appendChild(hi); readerText.appendChild(d);
+      var en = document.createElement("div"); en.className = "en"; en.textContent = p;
+      var hi = document.createElement("div"); labelNodes(h[i]).forEach(function (n) { hi.appendChild(n); });
+      readerText.appendChild(mkPara(i, [en, hi], o));
     });
   } else {
     var list = readerMode === "en" ? o : (h.length ? h : o);
     if (!list.length) readerText.textContent = "अभी कोई text नहीं है।";
-    list.forEach(function (p, i) { readerText.appendChild(addPara(i, p)); });
+    list.forEach(function (p, i) { readerText.appendChild(mkPara(i, labelNodes(p), o)); });
   }
   readerText.style.fontSize = readerFontSize + "rem";
   $("modeBtn").textContent = readerMode === "hi" ? "हिंदी" : (readerMode === "en" ? "English" : "दोनों");
   readerTitle.textContent = curDoc.name ? curDoc.name.slice(0, 24) : "Reader";
+}
+function refreshSkipClasses() {
+  var els = readerText.querySelectorAll(".para"), o = splitParas(origArea.value);
+  for (var k = 0; k < els.length; k++) els[k].classList.toggle("skipped", paraSkipped(Number(els[k].getAttribute("data-i")), o));
 }
 function renderReaderIfOpen() { if (readerOverlay.classList.contains("open")) renderReader(); }
 function openReader(mode, startPara) {
@@ -868,7 +1072,7 @@ function scrollToPara(i, cls) {
   return el;
 }
 function highlightPara(p) {
-  if (!readerOverlay.classList.contains("open")) return;
+  if (audioSrc !== "doc" || !readerOverlay.classList.contains("open")) return;
   var prev = readerText.querySelector(".para.active"); if (prev) prev.classList.remove("active");
   var el = readerText.querySelector('[data-i="' + p + '"]');
   if (el) { el.classList.add("active"); if (el.scrollIntoView) el.scrollIntoView({ block: "center", behavior: "smooth" }); }
@@ -889,9 +1093,11 @@ $("rdNextBtn").addEventListener("click", function () {
   lastFound = found; scrollToPara(els[found].getAttribute("data-i"), "found");
 });
 readerText.addEventListener("click", function (e) {
-  var el = e.target; while (el && el !== readerText && !(el.classList && el.classList.contains("para"))) el = el.parentNode;
+  var t = e.target;
+  if (t && t.getAttribute && t.getAttribute("data-skip") !== null) { toggleSkip(Number(t.getAttribute("data-skip"))); return; }
+  var el = t; while (el && el !== readerText && !(el.classList && el.classList.contains("para"))) el = el.parentNode;
   if (!el || el === readerText) return;
-  var p = Number(el.getAttribute("data-i")); playFromPara(p);
+  audioSrc = "doc"; playFromPara(Number(el.getAttribute("data-i")));
 });
 document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeReader(); });
 
@@ -919,10 +1125,21 @@ function splitLong(t, max) { var out = []; while (t.length > max) { var cut = t.
 function capNow() { return $("ttsSelect").value === "google" ? 190 : 220; }
 function buildUnits(paras, cap, isEn) {
   cap = cap || 220; var us = [], minFlush = cap > 200 ? 70 : 110;
+  var origParas = splitParas(origArea.value);
+  var scope = ($("scopeSelect") && $("scopeSelect").value) || "all";
+  var speakName = !$("nameChk") || $("nameChk").checked;
   paras.forEach(function (p, pi) {
     if (!p || p === "…") return;
-    var txt = isEn ? p : speechText(p), cur = "";
-    function flush() { if (!cur) return; splitLong(cur, cap).forEach(function (t) { us.push({ t: t, p: pi }); }); cur = ""; }
+    if (audioSrc === "doc" && paraSkipped(pi, origParas)) return;
+    if (audioSrc === "doc" && qaIdx >= 0) {
+      if (scope === "prep" && pi >= qaIdx) return;
+      if (scope === "qa" && pi < qaIdx) return;
+    }
+    var sp = splitSpeaker(p, spkSet);
+    var body = sp.body || p;
+    if (speakName && sp.label && audioSrc === "doc") body = sp.label.replace(/:\s*$/, "") + "। " + body;
+    var txt = isEn ? body : speechText(body), cur = "";
+    function flush() { if (!cur) return; splitLong(cur, cap).forEach(function (t) { us.push({ t: t, p: pi, isQ: /\?\s*$/.test(t), spk: sp.label || "" }); }); cur = ""; }
     splitSentences(txt).forEach(function (s) {
       if (cur && cur.length + s.length > cap - 20) flush();
       cur = cur ? cur + " " + s : s;
@@ -933,6 +1150,8 @@ function buildUnits(paras, cap, isEn) {
   return us;
 }
 function speakParas() {
+  if (audioSrc === "sum") return splitParas($("sumArea").value);
+  if (audioSrc === "hl") return hl.map(function (h) { return (CAT_HI[h.cat] || h.cat) + "। " + (h.hi || h.t); });
   speakEn = readerOverlay.classList.contains("open") && readerMode === "en";
   return splitParas(speakEn ? origArea.value : hindiArea.value);
 }
@@ -968,12 +1187,32 @@ function pickVoice() {
   if (speakEn) { for (var i = 0; i < list.length; i++) if ((list[i].lang || "").toLowerCase().replace("_", "-") === "en-in") return list[i]; for (var j = 0; j < list.length; j++) if ((list[j].lang || "").toLowerCase().indexOf("en") === 0) return list[j]; }
   return list[Number(voiceSelect.value)] || null;
 }
-function syncPauseButtons() { var l = paused ? "Resume" : "Pause"; pauseBtn.textContent = l; readerPauseBtn.textContent = l; }
+function expLevel() { return Number(($("expSelect") && $("expSelect").value) || 0); }
+function expRate(u) {
+  var base = parseFloat(rateSelect.value || "1"), lv = expLevel();
+  if (!lv || !u) return base;
+  var d = u.isQ ? (lv === 2 ? 0.06 : 0.03) : 0;
+  return Math.max(0.5, Math.min(2.5, +(base - d).toFixed(2)));
+}
+function expPitch(u) {
+  var base = parseFloat(pitchSelect.value || "1"), lv = expLevel();
+  if (!lv || !u) return base;
+  var s = u.spk ? ((spkOrder[u.spk] || 0) % 3 - 1) * (lv === 2 ? 0.08 : 0.04) : 0;
+  var q = u.isQ ? (lv === 2 ? 0.14 : 0.07) : 0;
+  return Math.max(0.6, Math.min(1.6, +(base + s + q).toFixed(2)));
+}
+function syncPauseButtons() {
+  var l = paused ? "Resume" : "Pause";
+  pauseBtn.textContent = l; readerPauseBtn.textContent = l;
+  $("speakBtn").classList.toggle("playing", playing);
+  $("speakBtn").classList.toggle("resume", paused);
+}
 function setMS(state) { try { if ("mediaSession" in navigator) navigator.mediaSession.playbackState = state; } catch (e) {} }
 function updateMedia() {
   if (!("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
   try {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: curDoc.name || "Hindi audio", artist: "PDF Hindi Translator" });
+    var title = audioSrc === "sum" ? "Summary (Hindi)" : (audioSrc === "hl" ? "Highlights (Hindi)" : (curDoc.name || "Hindi audio"));
+    navigator.mediaSession.metadata = new MediaMetadata({ title: title, artist: "PDF Hindi Translator" });
     navigator.mediaSession.setActionHandler("play", function () { if (paused) togglePause(); else if (!playing) startSpeaking(); });
     navigator.mediaSession.setActionHandler("pause", function () { if (playing) togglePause(); });
     navigator.mediaSession.setActionHandler("previoustrack", function () { jump(-1); });
@@ -1003,7 +1242,7 @@ function stopAll(msg) {
   try { speechSynthesis.cancel(); } catch (e) {}
   try { if (audA) { audA.pause(); audB.pause(); audA._idx = -1; audB._idx = -1; } } catch (e) {}
   syncPauseButtons(); releaseAlive(); clearTimeout(sleepT); setMS("none");
-  curDoc.pos = uIdx; scheduleSave(true);
+  if (audioSrc === "doc") { curDoc.pos = uIdx; docIdx = uIdx; scheduleSave(true); }
   audioState.textContent = msg || "Stopped";
 }
 /* ---- engine "p": phone voice ---- */
@@ -1014,17 +1253,19 @@ function speakFrom(i, s) {
   if (i >= units.length) { stopAll("Finished"); uIdx = 0; updateSliderUI(); return setStatus("ऑडियो पूरा हो गया।"); }
   uIdx = i; updateSliderUI(); highlightPara(units[i].p);
   speechSynthesis.cancel();
+  var prevP = i > 0 ? units[i - 1].p : units[i].p;
+  var gapMs = (expLevel() && units[i].p !== prevP) ? (expLevel() === 2 ? 320 : 160) : 40;
   setTimeout(function () {
     if (s !== session) return;
     var u = new SpeechSynthesisUtterance(units[i].t), v = pickVoice();
     u.lang = (v && v.lang) || (speakEn ? "en-IN" : "hi-IN");
-    u.rate = parseFloat(rateSelect.value || "1"); u.pitch = parseFloat(pitchSelect.value || "1");
+    u.rate = expRate(units[i]); u.pitch = expPitch(units[i]);
     if (v) u.voice = v;
     u.onstart = function () { if (s === session) { playing = true; paused = false; syncPauseButtons(); setMS("playing"); audioState.textContent = "Playing phone voice (" + u.rate + "x)"; } };
-    u.onend = function () { if (s === session && playing && !paused) { if ((i + 1) % 15 === 0) { curDoc.pos = i + 1; scheduleSave(false); } speakFrom(i + 1, s); } };
+    u.onend = function () { if (s === session && playing && !paused) { if (audioSrc === "doc" && (i + 1) % 15 === 0) { curDoc.pos = i + 1; scheduleSave(false); } speakFrom(i + 1, s); } };
     u.onerror = function (ev) { if (s !== session) return; if (ev && (ev.error === "interrupted" || ev.error === "canceled")) return; playing = false; audioState.textContent = "Error"; setStatus("Voice play नहीं हो सकी (" + ((ev && ev.error) || "?") + ").", true); };
     speechSynthesis.speak(u);
-  }, 40);
+  }, gapMs);
 }
 /* ---- engine "g": Google audio via <audio> (works with screen off) ---- */
 function gUrl(text, en) { return "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + (en ? "en" : "hi") + "&q=" + encodeURIComponent(text); }
@@ -1037,8 +1278,17 @@ function ensureAud() {
     a.addEventListener("error", function () { onAudError(a); });
   });
 }
-function prep(el, i) { el._idx = i; el.src = gUrl(units[i].t, speakEn); el.playbackRate = parseFloat(rateSelect.value || "1"); try { el.load(); } catch (e) {} }
-function onAudEnded(a) { if (a !== curEl || engine !== "g" || !playing || paused) return; speakG(a._idx + 1, session); }
+function prep(el, i) { el._idx = i; el.src = gUrl(units[i].t, speakEn); el.playbackRate = expRate(units[i]); try { el.load(); } catch (e) {} }
+function onAudEnded(a) {
+  if (a !== curEl || engine !== "g" || !playing || paused) return;
+  var next = a._idx + 1;
+  var prevP = units[a._idx] ? units[a._idx].p : -1;
+  var nextP = units[next] ? units[next].p : -1;
+  if (expLevel() && next < units.length && prevP !== nextP) {
+    var s = session;
+    setTimeout(function () { if (s === session && playing && !paused) speakG(next, s); }, expLevel() === 2 ? 320 : 160);
+  } else speakG(next, session);
+}
 function onAudError(a) { if (a !== curEl || engine !== "g" || !playing) return; googleFail(a._idx, "audio error"); }
 function unlockAudio() {
   ensureAud(); if (!silentUrl) silentUrl = silentWavUrl();
@@ -1053,7 +1303,7 @@ function speakG(i, s) {
   var el = audA._idx === i ? audA : (audB._idx === i ? audB : (curEl === audA ? audB : audA));
   if (el._idx !== i) prep(el, i);
   if (curEl && curEl !== el) { try { curEl.pause(); } catch (e) {} }
-  curEl = el; el.playbackRate = parseFloat(rateSelect.value || "1");
+  curEl = el; el.playbackRate = expRate(units[i]);
   var pr = el.play();
   if (pr && pr.catch) pr.catch(function (err) {
     if (s !== session) return;
@@ -1065,7 +1315,7 @@ function speakG(i, s) {
   audioState.textContent = "Playing natural voice (" + el.playbackRate + "x)";
   var other = el === audA ? audB : audA;
   if (i + 1 < units.length && other._idx !== i + 1) prep(other, i + 1);
-  if ((i + 1) % 15 === 0) { curDoc.pos = i + 1; scheduleSave(false); }
+  if (audioSrc === "doc" && (i + 1) % 15 === 0) { curDoc.pos = i + 1; scheduleSave(false); }
 }
 function googleFail(i, why) {
   var p = units[i] ? units[i].p : 0;
@@ -1114,10 +1364,24 @@ function playFromPara(p) {
   var us = buildUnits(speakParas(), capNow(), speakEn), k = us.findIndex(function (u) { return u.p >= p; });
   if (k < 0) return; beginAt(k);
 }
+function jumpPara(dir) {
+  if (!units.length) units = buildUnits(speakParas(), capNow(), speakEn);
+  if (!units.length) return;
+  var curP = units[uIdx] ? units[uIdx].p : 0, target = uIdx;
+  if (dir < 0) {
+    while (target > 0 && units[target].p === curP) target--;
+    var p2 = units[target].p;
+    while (target > 0 && units[target - 1].p === p2) target--;
+  } else {
+    while (target < units.length - 1 && units[target].p === curP) target++;
+  }
+  uIdx = target; updateSliderUI();
+  if (playing || paused) restartHere(); else beginAt(uIdx);
+}
 function togglePause() {
   if (!playing && !paused) return;
   if (engine === "g") {
-    if (!paused) { paused = true; playing = false; try { if (curEl) curEl.pause(); } catch (e) {} syncPauseButtons(); audioState.textContent = "Paused at " + (uIdx + 1) + "/" + units.length; curDoc.pos = uIdx; scheduleSave(true); setMS("paused"); }
+    if (!paused) { paused = true; playing = false; try { if (curEl) curEl.pause(); } catch (e) {} syncPauseButtons(); audioState.textContent = "Paused at " + (uIdx + 1) + "/" + units.length; if (audioSrc === "doc") { curDoc.pos = uIdx; scheduleSave(true); } setMS("paused"); }
     else {
       paused = false; playing = true; syncPauseButtons(); holdAlive(); setMS("playing"); audioState.textContent = "Playing natural voice";
       var pr = curEl ? curEl.play() : null;
@@ -1125,23 +1389,41 @@ function togglePause() {
     }
     return;
   }
-  if (!paused) { paused = true; playing = false; session++; speechSynthesis.cancel(); syncPauseButtons(); audioState.textContent = "Paused at " + (uIdx + 1) + "/" + units.length; curDoc.pos = uIdx; scheduleSave(true); setMS("paused"); }
+  if (!paused) { paused = true; playing = false; session++; speechSynthesis.cancel(); syncPauseButtons(); audioState.textContent = "Paused at " + (uIdx + 1) + "/" + units.length; if (audioSrc === "doc") { curDoc.pos = uIdx; scheduleSave(true); } setMS("paused"); }
   else { paused = false; playing = true; session++; syncPauseButtons(); holdAlive(); speakFrom(uIdx, session); }
 }
 function restartHere() { session++; paused = false; playing = true; syncPauseButtons(); if (engine === "g") speakG(uIdx, session); else speakFrom(uIdx, session); }
 function jump(d) { if (!units.length) units = buildUnits(speakParas(), capNow(), speakEn); seekSlider.max = Math.max(0, units.length - 1); uIdx = Math.max(0, Math.min(units.length - 1, uIdx + d)); if (playing) restartHere(); else updateSliderUI(); }
-$("speakBtn").addEventListener("click", startSpeaking);
-$("readerSpeakBtn").addEventListener("click", startSpeaking);
+$("speakBtn").addEventListener("click", function () { if (audioSrc !== "doc") { audioSrc = "doc"; uIdx = docIdx; } startSpeaking(); });
+$("readerSpeakBtn").addEventListener("click", function () { if (audioSrc !== "doc") { audioSrc = "doc"; uIdx = docIdx; } startSpeaking(); });
+$("sumPlayBtn").addEventListener("click", async function () {
+  if (!$("sumArea").value.trim()) await smartSummary();
+  if (!$("sumArea").value.trim()) return;
+  if (audioSrc === "doc") docIdx = uIdx;
+  audioSrc = "sum"; beginAt(0);
+});
+$("hlPlayBtn").addEventListener("click", async function () {
+  if (!hl.length) return;
+  if (!hl.some(function (h) { return h.hi; })) { var ok = await translateHighlights(); if (!ok) return; }
+  if (audioSrc === "doc") docIdx = uIdx;
+  audioSrc = "hl"; beginAt(0);
+});
 pauseBtn.addEventListener("click", togglePause);
 readerPauseBtn.addEventListener("click", togglePause);
-$("resetBtn").addEventListener("click", function () { stopAll("Reset to start"); uIdx = 0; updateSliderUI(); setStatus("शुरुआत पर सेट हो गया।"); });
+$("resetBtn").addEventListener("click", function () { stopAll("Reset to start"); uIdx = 0; docIdx = 0; updateSliderUI(); setStatus("शुरुआत पर सेट हो गया।"); });
 seekSlider.addEventListener("input", function () { uIdx = Number(seekSlider.value) || 0; updateSliderUI(); });
 seekSlider.addEventListener("change", function () { if (!units.length) units = buildUnits(speakParas(), capNow(), speakEn); uIdx = Number(seekSlider.value) || 0; if (playing || paused) restartHere(); else beginAt(uIdx); });
 $("prevChunkBtn").addEventListener("click", function () { var was = playing; jump(-1); if (!was) restartHere(); });
 $("nextChunkBtn").addEventListener("click", function () { var was = playing; jump(1); if (!was) restartHere(); });
-rateSelect.addEventListener("change", function () { if (!playing) return; if (engine === "g") { [audA, audB].forEach(function (a) { if (a) a.playbackRate = parseFloat(rateSelect.value || "1"); }); } else restartHere(); });
+$("prevParaBtn").addEventListener("click", function () { jumpPara(-1); });
+$("nextParaBtn").addEventListener("click", function () { jumpPara(1); });
+$("rdPrevPara").addEventListener("click", function () { jumpPara(-1); });
+$("rdNextPara").addEventListener("click", function () { jumpPara(1); });
+$("scopeSelect").addEventListener("change", function () { if (audioSrc === "doc") { if (playing || paused) { stopAll("Scope badla"); beginAt(0); } else buildAudioUnits(); } });
+$("modChk").addEventListener("change", function () { refreshSkipClasses(); if (audioSrc === "doc" && !playing) buildAudioUnits(); });
+rateSelect.addEventListener("change", function () { if (!playing) return; if (engine === "g") { [audA, audB].forEach(function (a) { if (a) a.playbackRate = expRate(units[uIdx]); }); } else restartHere(); });
 pitchSelect.addEventListener("change", function () { if (playing && engine === "p") restartHere(); });
-hindiArea.addEventListener("input", function () { if (!playing) buildAudioUnits(); renderReaderIfOpen(); scheduleSave(false); });
+hindiArea.addEventListener("input", function () { if (!playing && audioSrc === "doc") buildAudioUnits(); renderReaderIfOpen(); scheduleSave(false); });
 origArea.addEventListener("input", function () { renderReaderIfOpen(); });
 
 /* ============ logo (kept from your version) ============ */
