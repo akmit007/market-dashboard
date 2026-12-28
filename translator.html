@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="referrer" content="no-referrer" />
 <title>PDF Hindi Translator</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
@@ -183,6 +184,12 @@ details.opts summary{cursor:pointer;font-weight:700;color:var(--accent)}
       </div>
       <textarea id="hindiArea"></textarea>
       <div class="audio-bar">
+        <div class="row" style="margin-bottom:8px;">
+          <select id="ttsSelect" style="width:100%;">
+            <option value="google">Natural awaaz (Google audio) - screen band hone par bhi chalegi</option>
+            <option value="phone">Phone ki awaaz (offline, background me ruk sakti hai)</option>
+          </select>
+        </div>
         <div class="audio-meta"><span id="chunkInfo">Position: 0 / 0</span><span id="audioState">Ready</span></div>
         <input id="seekSlider" type="range" min="0" max="0" value="0" step="1" />
         <div class="row" style="margin-top:6px;justify-content:space-between;">
@@ -190,13 +197,13 @@ details.opts summary{cursor:pointer;font-weight:700;color:var(--accent)}
           <button id="nextChunkBtn" type="button">अगला ▶</button>
         </div>
         <div class="row" style="margin-top:8px;">
-          <label class="chk"><input id="bgChk" type="checkbox" /> Background mode (try)</label>
+          <label class="chk"><input id="bgChk" type="checkbox" /> Background trick (sirf phone awaaz)</label>
           <label class="chk"><input id="wakeChk" type="checkbox" /> Screen on rakho</label>
           <select id="sleepSelect" style="width:auto;padding:6px 10px;">
             <option value="0">Sleep timer: off</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option>
           </select>
         </div>
-        <div class="status">Awaaz tumhare phone ki hoti hai. Hindi awaaz na mile to Settings → Text-to-speech me Hindi voice data download karo.</div>
+        <div id="ttsHint" class="status"></div>
       </div>
     </div>
   </div>
@@ -611,6 +618,8 @@ $("testBtn").addEventListener("click", async function () {
     try { var r = await withTimeout(ENGINES[i], "Hello, the order book is strong.", null, 8000); lines.push(ENGINE_NAMES[i] + ": OK -> " + r.slice(0, 40)); okAny = true; }
     catch (e) { lines.push(ENGINE_NAMES[i] + ": FAIL (" + ((e && e.message) || e) + ")"); }
   }
+  var ga = await testGoogleAudio();
+  lines.push("Natural awaaz (Google audio): " + (ga.ok ? "OK" : "FAIL (" + ga.msg + ")") + (ga.ok ? "" : " -> 'Phone ki awaaz' chuno"));
   if (!okAny) lines.push("Koi bhi translate server nahi khula. Ye aksar tab hota hai jab page kisi app ke andar ke preview/viewer me khula ho. Chrome me kholo ya GitHub Pages par upload karo.");
   setStatus(lines.join("\n"), !okAny);
 });
@@ -886,19 +895,38 @@ readerText.addEventListener("click", function (e) {
 });
 document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeReader(); });
 
-/* ============ audio (browser TTS) ============ */
-var units = [], uIdx = 0, playing = false, paused = false, session = 0, speakEn = false, sleepT = null, wakeLock = null, keepAudio = null;
+/* ============ audio: Google audio (natural, background) + phone voice ============ */
+var SPEECH_MAP = [["EBITDA","एबिटडा"],["EBIT","एबिट"],["PAT","पी ए टी"],["PBT","पी बी टी"],["EPS","ई पी एस"],["ROCE","रोस"],["ROE","आर ओ ई"],["ROIC","आर ओ आई सी"],["ROA","आर ओ ए"],["YoY","ईयर ऑन ईयर"],["QoQ","क्वार्टर ऑन क्वार्टर"],["CAGR","सी ए जी आर"],["capex","कैपेक्स"],["opex","ओपेक्स"],["bps","बेसिस पॉइंट्स"],["GST","जी एस टी"],["FII","एफ आई आई"],["DII","डी आई आई"],["IPO","आई पी ओ"],["NCD","एन सी डी"],["order book","ऑर्डर बुक"],["guidance","गाइडेंस"],["margins","मार्जिन"],["margin","मार्जिन"],["working capital","वर्किंग कैपिटल"],["free cash flow","फ्री कैश फ्लो"],["run rate","रन रेट"],["run-rate","रन रेट"],["market share","मार्केट शेयर"],["B2B","बी टू बी"],["B2C","बी टू सी"],["PLI","पी एल आई"],["CDMO","सी डी एम ओ"],["API","ए पी आई"]];
+var SPEECH_LOOKUP = {}, SPEECH_RE;
+(function () {
+  var keys = SPEECH_MAP.map(function (e) { SPEECH_LOOKUP[e[0].toLowerCase()] = e[1]; return e[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); });
+  keys.sort(function (a, b) { return b.length - a.length; });
+  SPEECH_RE = new RegExp("\\b(?:" + keys.join("|") + ")\\b", "gi");
+})();
+function speechText(t) {
+  return String(t)
+    .replace(/\bFY\s?'?(\d{2,4})\b/gi, "वित्त वर्ष $1")
+    .replace(/\bQ([1-4])\b/gi, function (m, d) { return ["पहली", "दूसरी", "तीसरी", "चौथी"][d - 1] + " तिमाही"; })
+    .replace(/\bH([12])\b/gi, function (m, d) { return (d === "1" ? "पहली" : "दूसरी") + " छमाही"; })
+    .replace(SPEECH_RE, function (m) { return SPEECH_LOOKUP[m.toLowerCase()] || m; })
+    .replace(/(\d),(?=\d{2,3}(?!\d))/g, "$1")
+    .replace(/₹\s?/g, "रुपये ").replace(/\bRs\.?\s?(?=\d)/gi, "रुपये ")
+    .replace(/%/g, " प्रतिशत").replace(/\s+/g, " ").trim();
+}
+var units = [], uIdx = 0, playing = false, paused = false, session = 0, speakEn = false, engine = "g", sleepT = null, wakeLock = null, keepAudio = null;
+var audA = null, audB = null, curEl = null, silentUrl = null;
 function splitLong(t, max) { var out = []; while (t.length > max) { var cut = t.lastIndexOf(" ", max); if (cut < max * .5) cut = max; out.push(t.slice(0, cut)); t = t.slice(cut).trim(); } if (t) out.push(t); return out; }
-function buildUnits(paras) {
-  var us = [];
+function capNow() { return $("ttsSelect").value === "google" ? 190 : 220; }
+function buildUnits(paras, cap, isEn) {
+  cap = cap || 220; var us = [], minFlush = cap > 200 ? 70 : 110;
   paras.forEach(function (p, pi) {
     if (!p || p === "…") return;
-    var cur = "";
-    function flush() { if (!cur) return; splitLong(cur, 220).forEach(function (t) { us.push({ t: t, p: pi }); }); cur = ""; }
-    splitSentences(p).forEach(function (s) {
-      if (cur && cur.length + s.length > 200) flush();
+    var txt = isEn ? p : speechText(p), cur = "";
+    function flush() { if (!cur) return; splitLong(cur, cap).forEach(function (t) { us.push({ t: t, p: pi }); }); cur = ""; }
+    splitSentences(txt).forEach(function (s) {
+      if (cur && cur.length + s.length > cap - 20) flush();
       cur = cur ? cur + " " + s : s;
-      if (cur.length >= 70) flush();
+      if (cur.length >= minFlush) flush();
     });
     flush();
   });
@@ -909,17 +937,17 @@ function speakParas() {
   return splitParas(speakEn ? origArea.value : hindiArea.value);
 }
 function buildAudioUnits() {
-  var open = readerOverlay.classList.contains("open");
-  if (!open || !playing) { units = buildUnits(speakParas()); }
+  if (!playing) units = buildUnits(speakParas(), capNow(), speakEn);
   if (uIdx >= units.length) uIdx = Math.max(0, units.length - 1);
   seekSlider.max = Math.max(0, units.length - 1); updateSliderUI();
 }
 function updateSliderUI() { seekSlider.value = String(uIdx); chunkInfo.textContent = "Position: " + (units.length ? uIdx + 1 : 0) + " / " + units.length; }
+var NATURAL_RE = /natural|neural|online|wavenet|enhanced|premium/i;
+function isHiVoice(v) { return v.lang && v.lang.toLowerCase().replace("_", "-").indexOf("hi") === 0; }
 function getVoicesList() {
   var v = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
-  var hi = v.filter(function (x) { return x.lang && x.lang.toLowerCase().indexOf("hi") === 0; });
-  var rest = v.filter(function (x) { return !x.lang || x.lang.toLowerCase().indexOf("hi") !== 0; });
-  return hi.concat(rest);
+  var hi = v.filter(isHiVoice).sort(function (a, b) { return (NATURAL_RE.test(b.name) ? 1 : 0) - (NATURAL_RE.test(a.name) ? 1 : 0); });
+  return hi.concat(v.filter(function (x) { return !isHiVoice(x); }));
 }
 function loadVoices() {
   if (!("speechSynthesis" in window)) return;
@@ -928,25 +956,25 @@ function loadVoices() {
   if (!list.length) { var none = document.createElement("option"); none.textContent = "(awaaz nahi mili)"; voiceSelect.appendChild(none); }
   list.forEach(function (v, idx) {
     var opt = document.createElement("option"); opt.value = String(idx);
-    opt.textContent = ((v.lang && v.lang.toLowerCase().indexOf("hi") === 0) ? "★ " : "") + v.name + " (" + v.lang + ")";
+    opt.textContent = (NATURAL_RE.test(v.name) ? "✨ " : (isHiVoice(v) ? "★ " : "")) + v.name + " (" + v.lang + ")";
     if (saved && v.name === saved) opt.selected = true;
     voiceSelect.appendChild(opt);
   });
-  if (list.length && !list.some(function (v) { return (v.lang || "").toLowerCase().indexOf("hi") === 0; })) setStatus("Is device me Hindi awaaz nahi mili. Settings → Text-to-speech me Hindi voice download karo.", true);
 }
 loadVoices(); if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = loadVoices;
-voiceSelect.addEventListener("change", function () { var l = getVoicesList(), v = l[Number(voiceSelect.value)]; if (v) lsSet("pht_voice", v.name); if (playing) restartHere(); });
+voiceSelect.addEventListener("change", function () { var l = getVoicesList(), v = l[Number(voiceSelect.value)]; if (v) lsSet("pht_voice", v.name); if (playing && engine === "p") restartHere(); });
 function pickVoice() {
   var list = getVoicesList();
   if (speakEn) { for (var i = 0; i < list.length; i++) if ((list[i].lang || "").toLowerCase().replace("_", "-") === "en-in") return list[i]; for (var j = 0; j < list.length; j++) if ((list[j].lang || "").toLowerCase().indexOf("en") === 0) return list[j]; }
   return list[Number(voiceSelect.value)] || null;
 }
 function syncPauseButtons() { var l = paused ? "Resume" : "Pause"; pauseBtn.textContent = l; readerPauseBtn.textContent = l; }
+function setMS(state) { try { if ("mediaSession" in navigator) navigator.mediaSession.playbackState = state; } catch (e) {} }
 function updateMedia() {
   if (!("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
   try {
     navigator.mediaSession.metadata = new MediaMetadata({ title: curDoc.name || "Hindi audio", artist: "PDF Hindi Translator" });
-    navigator.mediaSession.setActionHandler("play", function () { if (paused) togglePause(); else startSpeaking(); });
+    navigator.mediaSession.setActionHandler("play", function () { if (paused) togglePause(); else if (!playing) startSpeaking(); });
     navigator.mediaSession.setActionHandler("pause", function () { if (playing) togglePause(); });
     navigator.mediaSession.setActionHandler("previoustrack", function () { jump(-1); });
     navigator.mediaSession.setActionHandler("nexttrack", function () { jump(1); });
@@ -962,7 +990,7 @@ function silentWavUrl() {
 }
 function holdAlive() {
   try {
-    if ($("bgChk").checked) { if (!keepAudio) { keepAudio = new Audio(silentWavUrl()); keepAudio.loop = true; keepAudio.volume = 0.01; } keepAudio.play().catch(function () {}); }
+    if (engine === "p" && $("bgChk").checked) { if (!keepAudio) { keepAudio = new Audio(silentWavUrl()); keepAudio.loop = true; keepAudio.volume = 0.01; } keepAudio.play().catch(function () {}); }
     if ($("wakeChk").checked && navigator.wakeLock && !wakeLock) navigator.wakeLock.request("screen").then(function (l) { wakeLock = l; l.addEventListener("release", function () { wakeLock = null; }); }).catch(function () {});
   } catch (e) {}
 }
@@ -971,11 +999,14 @@ document.addEventListener("visibilitychange", function () { if (document.visibil
 function setSleep() { clearTimeout(sleepT); var m = Number($("sleepSelect").value) || 0; if (m > 0 && playing) sleepT = setTimeout(function () { stopAll("Sleep timer se ruka"); }, m * 60000); }
 $("sleepSelect").addEventListener("change", setSleep);
 function stopAll(msg) {
-  session++; playing = false; paused = false; try { speechSynthesis.cancel(); } catch (e) {}
-  syncPauseButtons(); releaseAlive(); clearTimeout(sleepT);
+  session++; playing = false; paused = false;
+  try { speechSynthesis.cancel(); } catch (e) {}
+  try { if (audA) { audA.pause(); audB.pause(); audA._idx = -1; audB._idx = -1; } } catch (e) {}
+  syncPauseButtons(); releaseAlive(); clearTimeout(sleepT); setMS("none");
   curDoc.pos = uIdx; scheduleSave(true);
   audioState.textContent = msg || "Stopped";
 }
+/* ---- engine "p": phone voice ---- */
 function speakFrom(i, s) {
   if (s !== session) return;
   if (!units.length) return setStatus("सुनाने के लिए पहले text / हिंदी अनुवाद चाहिए।", true);
@@ -989,44 +1020,127 @@ function speakFrom(i, s) {
     u.lang = (v && v.lang) || (speakEn ? "en-IN" : "hi-IN");
     u.rate = parseFloat(rateSelect.value || "1"); u.pitch = parseFloat(pitchSelect.value || "1");
     if (v) u.voice = v;
-    u.onstart = function () { if (s === session) { playing = true; paused = false; syncPauseButtons(); audioState.textContent = "Playing (" + u.rate + "x)"; } };
+    u.onstart = function () { if (s === session) { playing = true; paused = false; syncPauseButtons(); setMS("playing"); audioState.textContent = "Playing phone voice (" + u.rate + "x)"; } };
     u.onend = function () { if (s === session && playing && !paused) { if ((i + 1) % 15 === 0) { curDoc.pos = i + 1; scheduleSave(false); } speakFrom(i + 1, s); } };
     u.onerror = function (ev) { if (s !== session) return; if (ev && (ev.error === "interrupted" || ev.error === "canceled")) return; playing = false; audioState.textContent = "Error"; setStatus("Voice play नहीं हो सकी (" + ((ev && ev.error) || "?") + ").", true); };
     speechSynthesis.speak(u);
   }, 40);
 }
-function startSpeaking() {
-  if (!("speechSynthesis" in window)) return setStatus("Browser TTS support नहीं है।", true);
-  units = buildUnits(speakParas());
-  if (!units.length) return setStatus("सुनाने के लिए टेक्स्ट चाहिए (पहले अनुवाद करो)।", true);
+/* ---- engine "g": Google audio via <audio> (works with screen off) ---- */
+function gUrl(text, en) { return "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + (en ? "en" : "hi") + "&q=" + encodeURIComponent(text); }
+function ensureAud() {
+  if (audA) return;
+  audA = new Audio(); audB = new Audio();
+  [audA, audB].forEach(function (a) {
+    a.preload = "auto"; a._idx = -1;
+    a.addEventListener("ended", function () { onAudEnded(a); });
+    a.addEventListener("error", function () { onAudError(a); });
+  });
+}
+function prep(el, i) { el._idx = i; el.src = gUrl(units[i].t, speakEn); el.playbackRate = parseFloat(rateSelect.value || "1"); try { el.load(); } catch (e) {} }
+function onAudEnded(a) { if (a !== curEl || engine !== "g" || !playing || paused) return; speakG(a._idx + 1, session); }
+function onAudError(a) { if (a !== curEl || engine !== "g" || !playing) return; googleFail(a._idx, "audio error"); }
+function unlockAudio() {
+  ensureAud(); if (!silentUrl) silentUrl = silentWavUrl();
+  [audA, audB].forEach(function (a) { a._idx = -1; a.src = silentUrl; var p = a.play(); if (p && p.catch) p.catch(function () {}); a.pause(); });
+}
+function speakG(i, s) {
+  if (s !== session) return;
+  if (!units.length) return setStatus("सुनाने के लिए पहले text / हिंदी अनुवाद चाहिए।", true);
+  if (i < 0) i = 0;
+  if (i >= units.length) { stopAll("Finished"); uIdx = 0; updateSliderUI(); return setStatus("ऑडियो पूरा हो गया।"); }
+  ensureAud(); uIdx = i; updateSliderUI(); highlightPara(units[i].p);
+  var el = audA._idx === i ? audA : (audB._idx === i ? audB : (curEl === audA ? audB : audA));
+  if (el._idx !== i) prep(el, i);
+  if (curEl && curEl !== el) { try { curEl.pause(); } catch (e) {} }
+  curEl = el; el.playbackRate = parseFloat(rateSelect.value || "1");
+  var pr = el.play();
+  if (pr && pr.catch) pr.catch(function (err) {
+    if (s !== session) return;
+    if (err && err.name === "AbortError") return;
+    if (err && err.name === "NotAllowedError") { playing = false; paused = true; syncPauseButtons(); audioState.textContent = "Ruka (Resume dabao)"; return setStatus("Browser ne auto-play roka. Resume dabao.", true); }
+    googleFail(i, (err && err.name) || "play error");
+  });
+  playing = true; paused = false; syncPauseButtons(); setMS("playing");
+  audioState.textContent = "Playing natural voice (" + el.playbackRate + "x)";
+  var other = el === audA ? audB : audA;
+  if (i + 1 < units.length && other._idx !== i + 1) prep(other, i + 1);
+  if ((i + 1) % 15 === 0) { curDoc.pos = i + 1; scheduleSave(false); }
+}
+function googleFail(i, why) {
+  var p = units[i] ? units[i].p : 0;
+  try { if (audA) { audA.pause(); audB.pause(); audA._idx = -1; audB._idx = -1; } } catch (e) {}
+  $("ttsSelect").value = "phone"; lsSet("pht_tts", "phone"); applyEngineUI();
+  units = buildUnits(speakParas(), capNow(), speakEn);
+  var k = units.findIndex(function (u) { return u.p >= p; }); uIdx = k < 0 ? 0 : k;
   seekSlider.max = Math.max(0, units.length - 1);
-  session++; paused = false; playing = true; syncPauseButtons(); holdAlive(); setSleep(); updateMedia();
-  setStatus("ऑडियो चल रहा है..."); speakFrom(Math.min(uIdx, units.length - 1), session);
+  setStatus("Natural awaaz (Google audio) nahi chali (" + why + "). Phone ki awaaz par switch kar diya.", true);
+  engine = "p"; session++; playing = true; paused = false; syncPauseButtons();
+  if ("speechSynthesis" in window) speakFrom(uIdx, session); else { playing = false; audioState.textContent = "Error"; }
+}
+function testGoogleAudio() {
+  return new Promise(function (res) {
+    var a = new Audio(), done = false, t = setTimeout(function () { fin(false, "timeout"); }, 8000);
+    function fin(ok, msg) { if (done) return; done = true; clearTimeout(t); try { a.pause(); } catch (e) {} res({ ok: ok, msg: msg }); }
+    a.addEventListener("canplay", function () { fin(true, ""); });
+    a.addEventListener("error", function () { fin(false, "blocked/error"); });
+    a.preload = "auto"; a.src = gUrl("नमस्ते, यह एक परीक्षण है।", false); try { a.load(); } catch (e) {}
+  });
+}
+/* ---- common controls ---- */
+function applyEngineUI() {
+  var g = $("ttsSelect").value === "google";
+  voiceSelect.disabled = g; pitchSelect.disabled = g;
+  $("ttsHint").textContent = g
+    ? "Natural awaaz Google ke server se aati hai (internet chahiye) aur screen band hone par bhi chalti hai. Lock-screen par controls dikhte hain. Ye Google ka anaupcharik rasta hai, kabhi band ho sakta hai; tab app khud phone awaaz par aa jayega."
+    : "Phone ki awaaz offline chalti hai par background me ruk sakti hai. ✨ wali awaaz behtar hoti hai. Hindi awaaz na mile to Settings → Text-to-speech me Hindi voice data download karo.";
+}
+$("ttsSelect").value = lsGet("pht_tts", "google"); applyEngineUI();
+$("ttsSelect").addEventListener("change", function () {
+  lsSet("pht_tts", $("ttsSelect").value); applyEngineUI();
+  if (playing || paused) { var p = units[uIdx] ? units[uIdx].p : 0; stopAll("Engine badla"); playFromPara(p); } else buildAudioUnits();
+});
+function beginAt(idx) {
+  engine = $("ttsSelect").value === "google" ? "g" : "p";
+  if (engine === "p" && !("speechSynthesis" in window)) return setStatus("Browser TTS support नहीं है।", true);
+  units = buildUnits(speakParas(), capNow(), speakEn);
+  if (!units.length) return setStatus("सुनाने के लिए टेक्स्ट चाहिए (पहले अनुवाद करो)।", true);
+  seekSlider.max = Math.max(0, units.length - 1); uIdx = Math.max(0, Math.min(idx, units.length - 1)); updateSliderUI();
+  session++; paused = false; playing = true; syncPauseButtons(); holdAlive(); setSleep(); updateMedia(); setStatus("ऑडियो चल रहा है...");
+  if (engine === "g") { unlockAudio(); speakG(uIdx, session); } else speakFrom(uIdx, session);
+}
+function startSpeaking() { beginAt(uIdx); }
+function playFromPara(p) {
+  var us = buildUnits(speakParas(), capNow(), speakEn), k = us.findIndex(function (u) { return u.p >= p; });
+  if (k < 0) return; beginAt(k);
 }
 function togglePause() {
   if (!playing && !paused) return;
-  if (!paused) { paused = true; playing = false; session++; speechSynthesis.cancel(); syncPauseButtons(); audioState.textContent = "Paused at " + (uIdx + 1) + "/" + units.length; curDoc.pos = uIdx; scheduleSave(true); }
+  if (engine === "g") {
+    if (!paused) { paused = true; playing = false; try { if (curEl) curEl.pause(); } catch (e) {} syncPauseButtons(); audioState.textContent = "Paused at " + (uIdx + 1) + "/" + units.length; curDoc.pos = uIdx; scheduleSave(true); setMS("paused"); }
+    else {
+      paused = false; playing = true; syncPauseButtons(); holdAlive(); setMS("playing"); audioState.textContent = "Playing natural voice";
+      var pr = curEl ? curEl.play() : null;
+      if (!curEl) speakG(uIdx, ++session); else if (pr && pr.catch) pr.catch(function () { speakG(uIdx, ++session); });
+    }
+    return;
+  }
+  if (!paused) { paused = true; playing = false; session++; speechSynthesis.cancel(); syncPauseButtons(); audioState.textContent = "Paused at " + (uIdx + 1) + "/" + units.length; curDoc.pos = uIdx; scheduleSave(true); setMS("paused"); }
   else { paused = false; playing = true; session++; syncPauseButtons(); holdAlive(); speakFrom(uIdx, session); }
 }
-function restartHere() { session++; paused = false; playing = true; syncPauseButtons(); speakFrom(uIdx, session); }
-function jump(d) { if (!units.length) units = buildUnits(speakParas()); seekSlider.max = Math.max(0, units.length - 1); uIdx = Math.max(0, Math.min(units.length - 1, uIdx + d)); if (playing) restartHere(); else { updateSliderUI(); } }
-function playFromPara(p) {
-  units = buildUnits(speakParas());
-  var k = units.findIndex(function (u) { return u.p >= p; }); if (k < 0) return;
-  uIdx = k; seekSlider.max = Math.max(0, units.length - 1); updateSliderUI();
-  session++; paused = false; playing = true; syncPauseButtons(); holdAlive(); setSleep(); updateMedia(); speakFrom(uIdx, session);
-}
+function restartHere() { session++; paused = false; playing = true; syncPauseButtons(); if (engine === "g") speakG(uIdx, session); else speakFrom(uIdx, session); }
+function jump(d) { if (!units.length) units = buildUnits(speakParas(), capNow(), speakEn); seekSlider.max = Math.max(0, units.length - 1); uIdx = Math.max(0, Math.min(units.length - 1, uIdx + d)); if (playing) restartHere(); else updateSliderUI(); }
 $("speakBtn").addEventListener("click", startSpeaking);
 $("readerSpeakBtn").addEventListener("click", startSpeaking);
 pauseBtn.addEventListener("click", togglePause);
 readerPauseBtn.addEventListener("click", togglePause);
 $("resetBtn").addEventListener("click", function () { stopAll("Reset to start"); uIdx = 0; updateSliderUI(); setStatus("शुरुआत पर सेट हो गया।"); });
 seekSlider.addEventListener("input", function () { uIdx = Number(seekSlider.value) || 0; updateSliderUI(); });
-seekSlider.addEventListener("change", function () { if (!units.length) units = buildUnits(speakParas()); uIdx = Number(seekSlider.value) || 0; restartHere(); });
-$("prevChunkBtn").addEventListener("click", function () { jump(-1); if (!playing) restartHere(); });
-$("nextChunkBtn").addEventListener("click", function () { jump(1); if (!playing) restartHere(); });
-rateSelect.addEventListener("change", function () { if (playing) restartHere(); });
-pitchSelect.addEventListener("change", function () { if (playing) restartHere(); });
+seekSlider.addEventListener("change", function () { if (!units.length) units = buildUnits(speakParas(), capNow(), speakEn); uIdx = Number(seekSlider.value) || 0; if (playing || paused) restartHere(); else beginAt(uIdx); });
+$("prevChunkBtn").addEventListener("click", function () { var was = playing; jump(-1); if (!was) restartHere(); });
+$("nextChunkBtn").addEventListener("click", function () { var was = playing; jump(1); if (!was) restartHere(); });
+rateSelect.addEventListener("change", function () { if (!playing) return; if (engine === "g") { [audA, audB].forEach(function (a) { if (a) a.playbackRate = parseFloat(rateSelect.value || "1"); }); } else restartHere(); });
+pitchSelect.addEventListener("change", function () { if (playing && engine === "p") restartHere(); });
 hindiArea.addEventListener("input", function () { if (!playing) buildAudioUnits(); renderReaderIfOpen(); scheduleSave(false); });
 origArea.addEventListener("input", function () { renderReaderIfOpen(); });
 
