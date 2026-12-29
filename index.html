@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="X-Content-Type-Options" content="nosniff">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://nsearchives.nseindia.com https://archives.nseindia.com; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
 <title>Market Command Centre</title>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#1b4f9c">
@@ -113,7 +113,7 @@ svg{max-width:100%}
   <div class="brand">
     <div class="brand-left">
       <img class="logo" id="logoImg" src="logo.png" alt="Amit">
-      <div><h1>Market Command Centre</h1><div class="sub">Created by Amit · v6</div></div>
+      <div><h1>Market Command Centre</h1><div class="sub">Created by Amit · v7</div></div>
     </div>
     <button class="chip" id="refBtn" title="Refresh data">↻ Refresh</button>
   </div>
@@ -129,7 +129,7 @@ const ACT=["Breakout","Near breakout","Pullback","Early recovery"];
 const RSF=[0,60,70,80,90],SETF=["All",...ACT];
 const PAGE_STEP=20;
 const FAV_KEY="mcc_watchlist_v1";
-let D=null,S=null,tab="rot",cat="All",st="All",sortK="rs",sortDir=-1,minRS=0,setupF="All",grp="All",grpQ="",q="",sS="rs",dS=-1,lim=PAGE_STEP,rotLim=PAGE_STEP,gk="All",gp="All",gS="rs",gD=-1,qk="Sector",qp="All",qz="All",qt=0,qg=null,snapSel=null,ixSel=null,ixLim=PAGE_STEP,topBy="rs",topN=3;
+let D=null,S=null,PE_DATA=null,peLastTry=0,tab="rot",cat="All",st="All",sortK="rs",sortDir=-1,minRS=0,setupF="All",grp="All",grpQ="",q="",sS="rs",dS=-1,lim=PAGE_STEP,rotLim=PAGE_STEP,gk="All",gp="All",gS="rs",gD=-1,qk="Sector",qp="All",qz="All",qt=0,qg=null,snapSel=null,ixSel=null,ixLim=PAGE_STEP,topBy="rs",topN=3;
 const open=new Set(),gopen=new Set(),sopen=new Set(),topOpen=new Set(),NS="http://www.w3.org/2000/svg";
 let favs=new Set(loadFavs());
 
@@ -301,17 +301,18 @@ async function load(){
   updateOnlineBanner();
   try{
     const j=async url=>{try{const r=await fetch(url,{signal:ctrl.signal});return r.ok?await r.json():null}catch(e){return null}};
-    const [nd,ns]=await Promise.all([j("data.json"),j("stocks.json")]);
+    const [nd,ns,np]=await Promise.all([j("data.json"),j("stocks.json"),j("pe.json?t="+Date.now())]);
     if(seq!==loadSeq)return;
-    const vd=validateIndexData(nd),vs=validateStocksData(ns);
+    const vd=validateIndexData(nd),vs=validateStocksData(ns),vp=normalizePeData(np);
     if(vd)D=vd;
     if(vs)S=vs;
+    if(vp&&(!PE_DATA||String(vp.as_of||"")>=String(PE_DATA.as_of||""))){PE_DATA=vp;saveCachedPe(vp)}
     if(!D){u.textContent="Could not load data.json. Offline cache ya repo check karein.";return}
     let msg="Index data: "+(D.last_updated||"unknown")+(S?" · Stocks: "+S.last_updated:"");
     const ts=Date.parse(String(D.last_updated||"").replace(/\s*IST\s*$/,"")+" +05:30");
     if(!isNaN(ts)&&Date.now()-ts>4*864e5)msg+=" · data is more than 4 days old, check GitHub Actions";
     if(!vd)msg+=" · refresh fail, purana data dikh raha hai";
-    u.textContent=msg;render();
+    u.textContent=msg;render();fetchOfficialPe();
   }catch(err){
     if(seq===loadSeq&&!D)u.textContent="Error loading dashboard data. Please refresh.";
   }finally{clearTimeout(timer);if(seq===loadSeq&&rb)rb.textContent="↻ Refresh"}
@@ -366,18 +367,201 @@ function matchIndexStocks(name){
   if(!r)return [];
   return S.stocks.slice().sort((a,b)=>(b.mcap??-1)-(a.mcap??-1)).slice(r[0],r[1]);
 }
-function peOf(o){
+const PE_CACHE_KEY="mcc_pe_v1";
+const PE_SEED={as_of:"2026-12-29",source:"NSE EOD",indices:{
+  nifty500:{pe:22.10,pb:3.31,div_yield:1.20,close:23656.80},
+  nifty50:{pe:20.59,pb:3.10,div_yield:1.35,close:25274.85},
+  nifty100:{pe:19.93,pb:3.16,div_yield:1.35,close:26111.05},
+  niftymidcap150:{pe:27.73,pb:3.92,div_yield:0.93,close:22335.90},
+  niftysmallcap250:{pe:32.12,pb:3.43,div_yield:0.75,close:17794.30}
+}};
+function validPe(v){
+  if(v&&typeof v==="object")v=v.raw??v.value??v.pe;
+  if(v==null||v==="")return null;
+  const x=Number(String(v).replace(/,/g,"").replace(/x$/i,"").trim());
+  return isFinite(x)&&x>0&&x<200?x:null;
+}
+function peFromObject(o){
   if(!o||typeof o!=="object")return null;
-  const v=o.pe??o.pe_ratio??o.PE??o.p_e??o.trailing_pe??(o.valuation&&o.valuation.pe);
-  const x=Number(v);
-  return v==null||v===""||!isFinite(x)||x<=0?null:x;
+  const keys=["pe","pe_ratio","peRatio","PE","p_e","trailing_pe","trailingPE","price_earnings","priceEarnings","price_to_earnings","priceToEarnings","pe_ttm","peTtm"];
+  for(const k of keys){const v=validPe(o[k]);if(v)return v}
+  for(const k of ["valuation","ratios","fundamentals","metrics"]){
+    if(o[k]&&typeof o[k]==="object"){const v=peFromObject(o[k]);if(v)return v}
+  }
+  return null;
 }
-function peBadge(o){
-  const pe=peOf(o);
-  if(pe==null)return el("span",{class:"pe",title:"PE data backend se nahi aa raha"},"PE –");
+function peOf(o){return peFromObject(o)}
+function parseAnyDate(v){
+  const s=String(v||"").trim();
+  let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(m)return m[1]+"-"+m[2]+"-"+m[3];
+  m=s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+  if(m)return m[3]+"-"+String(m[2]).padStart(2,"0")+"-"+String(m[1]).padStart(2,"0");
+  m=s.match(/^(\d{1,2})[- ]([A-Za-z]{3,9})[- ](\d{4})/);
+  if(m){
+    const mon={jan:"01",feb:"02",mar:"03",apr:"04",may:"05",jun:"06",jul:"07",aug:"08",sep:"09",oct:"10",nov:"11",dec:"12"}[m[2].slice(0,3).toLowerCase()];
+    if(mon)return m[3]+"-"+mon+"-"+String(m[1]).padStart(2,"0");
+  }
+  return "";
+}
+function normalizePeData(raw){
+  if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
+  const out={as_of:parseAnyDate(raw.as_of||raw.date||raw.updated_at||raw.last_updated),source:String(raw.source||"pe.json"),indices:{}};
+  const add=(name,val)=>{
+    const key=canonIx(name);
+    if(!key)return;
+    const pe=(val&&typeof val==="object")?peFromObject(val):validPe(val);
+    if(!pe)return;
+    const row={pe};
+    if(val&&typeof val==="object"){
+      const pb=validPe(val.pb??val.p_b),dy=validPe(val.div_yield??val.dividend_yield??val.dy),close=numOrNull(val.close);
+      if(pb)row.pb=pb;
+      if(dy)row.div_yield=dy;
+      if(close)row.close=close;
+    }
+    out.indices[key]=row;
+  };
+  if(Array.isArray(raw.indices))raw.indices.forEach(x=>{if(x&&typeof x==="object")add(x.full||x.name||x.index,x)});
+  else if(raw.indices&&typeof raw.indices==="object")Object.entries(raw.indices).forEach(([k,v])=>add(k,v));
+  else Object.entries(raw).forEach(([k,v])=>{if(!["as_of","date","source","updated_at","last_updated"].includes(k))add(k,v)});
+  return Object.keys(out.indices).length?out:null;
+}
+function saveCachedPe(data){
+  try{if(data)localStorage.setItem(PE_CACHE_KEY,JSON.stringify(data))}catch(e){}
+}
+function loadCachedPe(){
+  try{
+    const raw=localStorage.getItem(PE_CACHE_KEY);
+    const data=raw?normalizePeData(JSON.parse(raw)):null;
+    if(data&&String(data.as_of||"")>=PE_SEED.as_of)return data;
+  }catch(e){}
+  return PE_SEED;
+}
+function derivedIndexPe(name){
+  if(!S||!Array.isArray(S.stocks))return null;
+  const list=matchIndexStocks(name);
+  let totalMcap=0,coveredMcap=0,earnings=0,count=0;
+  list.forEach(x=>{
+    const mc=numOrNull(x.mcap);
+    if(mc>0)totalMcap+=mc;
+    const pe=peFromObject(x);
+    if(mc>0&&pe){coveredMcap+=mc;earnings+=mc/pe;count++}
+  });
+  if(!list.length||count/list.length<0.6||!totalMcap||coveredMcap/totalMcap<0.7||!earnings)return null;
+  return coveredMcap/earnings;
+}
+function peInfoFor(o,fallbackName){
+  const direct=peFromObject(o);
+  if(direct)return{pe:direct,as_of:parseAnyDate(o.pe_date||o.as_of||o.date),source:"backend"};
+  const name=fallbackName||(o&&(o.full||o.name))||"";
+  const key=canonIx(name);
+  if(PE_DATA&&PE_DATA.indices&&PE_DATA.indices[key]){
+    return{pe:PE_DATA.indices[key].pe,as_of:PE_DATA.as_of||"",source:PE_DATA.source||"pe.json"};
+  }
+  const derived=derivedIndexPe(name);
+  if(derived)return{pe:derived,as_of:parseAnyDate(S&&S.last_updated),source:"stocks se calculated"};
+  if(PE_SEED.indices[key])return{pe:PE_SEED.indices[key].pe,as_of:PE_SEED.as_of,source:PE_SEED.source};
+  return null;
+}
+function fmtPeDate(iso){
+  const m=String(iso||"").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(!m)return "";
+  const mon=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Number(m[2])-1];
+  return Number(m[3])+" "+mon+(Number(m[1])!==new Date().getFullYear()?" "+m[1].slice(2):"");
+}
+function peBadge(o,fallbackName){
+  const info=peInfoFor(o,fallbackName);
+  if(!info)return el("span",{class:"pe",title:"PE data backend, pe.json ya NSE EOD file se nahi mila"},"PE –");
+  const pe=info.pe;
   const cls=pe<20?"pe lo":pe<=30?"pe mid2":"pe hi";
-  return el("span",{class:cls,title:"PE ratio: 20 se niche green, 20-30 yellow, 30 se upar red"},"PE "+n(pe,1));
+  const dateTxt=fmtPeDate(info.as_of);
+  const title="PE ratio"+(info.as_of?" · "+info.as_of:"")+(info.source?" · "+info.source:"")+" · 20 se niche green, 20-30 yellow, 30 se upar red";
+  return el("span",{class:cls,title},"PE "+n(pe,2)+(dateTxt?" · "+dateTxt:""));
 }
+function parseCsvLine(line){
+  const out=[];let cur="",quoted=false;
+  for(let i=0;i<line.length;i++){
+    const ch=line[i];
+    if(quoted){
+      if(ch==='"'&&line[i+1]==='"'){cur+='"';i++}
+      else if(ch==='"')quoted=false;
+      else cur+=ch;
+    }else if(ch==='"')quoted=true;
+    else if(ch===","){out.push(cur);cur=""}
+    else cur+=ch;
+  }
+  out.push(cur);
+  return out.map(x=>x.trim());
+}
+function parseNsePeCsv(text,fileDate){
+  const lines=String(text||"").replace(/^\uFEFF/,"").split(/\r?\n/).filter(x=>x.trim());
+  if(lines.length<2)return null;
+  const headers=parseCsvLine(lines[0]).map(h=>h.toLowerCase().replace(/[^a-z0-9]/g,""));
+  const ix={
+    name:headers.indexOf("indexname"),
+    date:headers.indexOf("indexdate"),
+    close:headers.indexOf("closingindexvalue"),
+    pe:headers.indexOf("pe"),
+    pb:headers.indexOf("pb"),
+    dy:headers.indexOf("divyield")
+  };
+  if(ix.name<0||ix.pe<0)return null;
+  const indices={};let asOf=fileDate||"";
+  lines.slice(1).forEach(line=>{
+    const c=parseCsvLine(line);
+    const key=canonIx(c[ix.name]);
+    const pe=validPe(c[ix.pe]);
+    if(!key||!pe)return;
+    const row={pe};
+    const pb=ix.pb>=0?validPe(c[ix.pb]):null;
+    const dy=ix.dy>=0?validPe(c[ix.dy]):null;
+    const close=ix.close>=0?numOrNull(String(c[ix.close]||"").replace(/,/g,"")):null;
+    if(pb)row.pb=pb;
+    if(dy)row.div_yield=dy;
+    if(close)row.close=close;
+    indices[key]=row;
+    if(ix.date>=0){const d=parseAnyDate(c[ix.date]);if(d)asOf=d}
+  });
+  return Object.keys(indices).length>=3?{as_of:asOf,source:"NSE EOD",indices}:null;
+}
+function istToday(){
+  const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+  const m={};parts.forEach(p=>m[p.type]=p.value);
+  return new Date(Date.UTC(Number(m.year),Number(m.month)-1,Number(m.day)));
+}
+async function fetchOfficialPe(){
+  if(!D||Date.now()-peLastTry<30*60*1000)return;
+  peLastTry=Date.now();
+  const objs=[D.benchmark,...((S&&S.indices)||[])].filter(Boolean);
+  if(objs.length&&objs.every(o=>peFromObject(o)))return;
+  const today=istToday();
+  const iso=d=>d.toISOString().slice(0,10);
+  if(PE_DATA&&String(PE_DATA.as_of||"")>=iso(today))return;
+  for(let back=0;back<10;back++){
+    const d=new Date(today.getTime()-back*864e5);
+    const stamp=String(d.getUTCDate()).padStart(2,"0")+String(d.getUTCMonth()+1).padStart(2,"0")+d.getUTCFullYear();
+    let sawHttp=false;
+    for(const host of ["https://nsearchives.nseindia.com","https://archives.nseindia.com"]){
+      const ctrl=new AbortController();
+      const timer=setTimeout(()=>ctrl.abort(),7000);
+      try{
+        const r=await fetch(host+"/content/indices/ind_close_all_"+stamp+".csv",{signal:ctrl.signal,credentials:"omit",cache:"no-store"});
+        if(!r.ok){sawHttp=true;if(r.status===404)break;continue}
+        const parsed=parseNsePeCsv(await r.text(),iso(d));
+        if(parsed){
+          if(!PE_DATA||String(parsed.as_of||"")>=String(PE_DATA.as_of||"")){
+            PE_DATA=parsed;saveCachedPe(parsed);render();
+          }
+          return;
+        }
+      }catch(e){
+        // CORS/network fail par dusra NSE host try hoga; dono fail to loop ruk jayega.
+      }finally{clearTimeout(timer)}
+    }
+    if(!sawHttp)break;
+  }
+}
+PE_DATA=loadCachedPe();
 
 function toggleIx(name){
   ixSel=ixSel===name?null:name;
@@ -414,7 +598,7 @@ function hero(){
       el("span",{},bName+" · last close "+(ixSel===bName?"▴":"▾")),
       el("b",{},n(b.close)),
       el("span",{class:cl(b.d)},sg(b.d)+"% today"),
-      peBadge(b)
+      peBadge(b,bName)
     ]),
     b.sparkline&&b.sparkline.length>2?spark(b.sparkline):null
   ]);
@@ -430,7 +614,7 @@ function hero(){
         i.close!=null?el("b",{},n(i.close)):el("b",{style:"font-size:13px;color:var(--mute)"},"stocks median"),
         el("span",{class:cl(i.d)},sg(i.d)+"% today"),
         el("span",{style:"color:var(--mute)"},"1M "+sg(i.m)+" · 3M "+sg(i.q)),
-        peBadge(i),
+        peBadge(i,ixKey),
         i.spark&&i.spark.length>2?spark(i.spark,110,26):null,
         el("small",{},i.full||"")
       ]);
@@ -785,7 +969,7 @@ if ("serviceWorker" in navigator) {
     swReloaded=true;sessionStorage.setItem("mcc_sw_reloaded","1");location.reload();
   });
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=6").then(r=>r.update()).catch(() => {});
+    navigator.serviceWorker.register("./sw.js?v=7").then(r=>r.update()).catch(() => {});
   });
 }
 </script>
