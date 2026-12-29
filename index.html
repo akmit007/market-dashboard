@@ -56,8 +56,8 @@ input{min-width:140px;flex:1 1 160px;max-width:280px}
 table{border-collapse:collapse;width:100%;min-width:600px}
 th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
 thead th{position:sticky;top:0;background:var(--card);z-index:2;font-weight:600;color:var(--mute);font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;cursor:pointer;user-select:none}
-th:first-child,td:first-child,th.fav-col,td.fav-col{text-align:left}
-td.fav-col,th.fav-col{width:34px;padding-right:4px;text-align:center}
+th:first-child,td:first-child{text-align:left}
+.sym-row{display:flex;align-items:center;gap:6px}
 tr:last-child td{border-bottom:0}
 tbody tr:hover td{background:rgba(37,99,235,.04)}
 tr.grp{cursor:pointer}
@@ -489,10 +489,7 @@ const inGrp=(x,g)=>getStockGroups(x).some(y=>String(y).toLowerCase()===String(g)
 
 function stockTable(list,flat){
   const cols=[["s","Stock"],["rs","RS"],["score","Score"],["setup","Setup"],["close","Close"],["mcap","MCap Cr"],["d","D %"],["ref","Ref"],["stop","Stop"],["risk","Risk %"]];
-  const head=el("tr",{},[
-    el("th",{class:"fav-col",style:"cursor:default"},"★"),
-    ...cols.map(([k,l])=>{const th=el("th",{},l+(flat&&k===sS?(dS<0?" ▾":" ▴"):""));if(flat)th.onclick=()=>{if(sS===k)dS*=-1;else{sS=k;dS=k==="s"?1:-1}render()};return th})
-  ]);
+  const head=el("tr",{},cols.map(([k,l])=>{const th=el("th",{},l+(flat&&k===sS?(dS<0?" ▾":" ▴"):""));if(flat)th.onclick=()=>{if(sS===k)dS*=-1;else{sS=k;dS=k==="s"?1:-1}render()};return th}));
   const rows=list.map(x=>{
     const a=ACT.includes(x.setup);
     const sym=getStockSym(x);
@@ -501,8 +498,10 @@ function stockTable(list,flat){
     star.onclick=(ev)=>{ev.stopPropagation();toggleFav(sym)};
     const gs=getStockGroups(x);
     return el("tr",{},[
-      el("td",{class:"fav-col"},star),
-      el("td",{class:"sym"},[el("a",{href:tv(sym),target:"_blank",rel:"noopener noreferrer"},sym),flat?el("small",{},gs.slice(0,3).join(", ")):null]),
+      el("td",{class:"sym"},[
+        el("div",{class:"sym-row"},[star,el("a",{href:tv(sym),target:"_blank",rel:"noopener noreferrer"},sym)]),
+        flat?el("small",{style:"padding-left:26px"},gs.slice(0,3).join(", ")):null
+      ]),
       el("td",{class:rsc(x.rs)},x.rs??"–"),el("td",{},x.score??"–"),
       el("td",{},a||x.setup==="Extended"?el("span",{class:"tag"},x.setup):"–"),
       el("td",{},n(x.close)),el("td",{},n(x.mcap,0)),el("td",{class:cl(x.d)},sg(x.d)),
