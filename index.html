@@ -113,7 +113,7 @@ svg{max-width:100%}
   <div class="brand">
     <div class="brand-left">
       <img class="logo" id="logoImg" src="logo.png" alt="Amit">
-      <div><h1>Market Command Centre</h1><div class="sub">Created by Amit · v7</div></div>
+      <div><h1>Market Command Centre</h1><div class="sub">Created by Amit · v8</div></div>
     </div>
     <button class="chip" id="refBtn" title="Refresh data">↻ Refresh</button>
   </div>
@@ -174,10 +174,35 @@ const tv=s=>"https://www.tradingview.com/chart/?symbol="+encodeURIComponent("NSE
 
 
 const numOrNull=v=>{const x=Number(v);return v==null||v===""||!isFinite(x)?null:x};
+const SNAP_KEYS=["LEADING","STRENGTHENING","WEAKENING","WEAKEST"];
+const normStatus=v=>{const s=String(v||"").trim().toUpperCase();return SNAP_KEYS.includes(s)?s:""};
+function normalizeSnapshot(raw,sectors){
+  const counts={LEADING:0,STRENGTHENING:0,WEAKENING:0,WEAKEST:0};
+  const add=(k,v)=>{
+    const key=normStatus(k);
+    if(!key)return;
+    const n=(v&&typeof v==="object")?numOrNull(v.count??v.n??v.value):numOrNull(v);
+    if(n!=null&&n>=0)counts[key]=Math.round(n);
+  };
+  if(Array.isArray(raw)){
+    raw.forEach(x=>{
+      if(typeof x==="string"){const k=normStatus(x);if(k)counts[k]++}
+      else if(x&&typeof x==="object")add(x.status||x.state||x.name,x.count??x.n??x.value??x);
+    });
+  }else if(raw&&typeof raw==="object"){
+    Object.entries(raw).forEach(([k,v])=>add(k,v));
+  }
+  if(Object.values(counts).some(x=>x>0))return counts;
+  (sectors||[]).forEach(r=>{
+    const k=normStatus(r&&(r.status||r.state));
+    if(k)counts[k]++;
+  });
+  return counts;
+}
 function validateIndexData(d){
   if(!d||typeof d!=="object"||Array.isArray(d))return null;
-  d.sectors=Array.isArray(d.sectors)?d.sectors.filter(x=>x&&typeof x==="object"):[];
-  d.snapshot=Array.isArray(d.snapshot)?d.snapshot.filter(x=>x&&typeof x==="object"):[];
+  d.sectors=Array.isArray(d.sectors)?d.sectors.filter(x=>x&&typeof x==="object").map(x=>Object.assign({},x,{status:normStatus(x.status||x.state)})):[];
+  d.snapshot=normalizeSnapshot(d.snapshot,d.sectors);
   return d;
 }
 function validateStocksData(s){
@@ -186,7 +211,7 @@ function validateStocksData(s){
     ["rs","score","close","mcap","d","ref","stop","risk"].forEach(k=>{if(k in x)x[k]=numOrNull(x[k])});
     return x;
   });
-  s.groups_summary=Array.isArray(s.groups_summary)?s.groups_summary.filter(x=>x&&typeof x==="object"):[];
+  s.groups_summary=Array.isArray(s.groups_summary)?s.groups_summary.filter(x=>x&&typeof x==="object").map(x=>Object.assign({},x,{status:normStatus(x.status||x.state)})):[];
   s.indices=Array.isArray(s.indices)?s.indices.filter(x=>x&&typeof x==="object"):[];
   return s;
 }
@@ -300,7 +325,7 @@ async function load(){
   if(rb)rb.textContent="…";
   updateOnlineBanner();
   try{
-    const j=async url=>{try{const r=await fetch(url,{signal:ctrl.signal});return r.ok?await r.json():null}catch(e){return null}};
+    const j=async url=>{try{const r=await fetch(url,{signal:ctrl.signal,cache:"no-store"});return r.ok?await r.json():null}catch(e){return null}};
     const [nd,ns,np]=await Promise.all([j("data.json"),j("stocks.json"),j("pe.json?t="+Date.now())]);
     if(seq!==loadSeq)return;
     const vd=validateIndexData(nd),vs=validateStocksData(ns),vp=normalizePeData(np);
@@ -308,7 +333,7 @@ async function load(){
     if(vs)S=vs;
     if(vp&&(!PE_DATA||String(vp.as_of||"")>=String(PE_DATA.as_of||""))){PE_DATA=vp;saveCachedPe(vp)}
     if(!D){u.textContent="Could not load data.json. Offline cache ya repo check karein.";return}
-    let msg="Index data: "+(D.last_updated||"unknown")+(S?" · Stocks: "+S.last_updated:"");
+    let msg="Index data: "+(D.last_updated||"unknown")+(S?" · Stocks: "+S.last_updated:"")+" · v8";
     const ts=Date.parse(String(D.last_updated||"").replace(/\s*IST\s*$/,"")+" +05:30");
     if(!isNaN(ts)&&Date.now()-ts>4*864e5)msg+=" · data is more than 4 days old, check GitHub Actions";
     if(!vd)msg+=" · refresh fail, purana data dikh raha hai";
@@ -635,8 +660,8 @@ function snap(){
 }
 function snapPanel(){
   if(!snapSel)return null;
-  const rows=(D.sectors||[]).filter(r=>r.status===snapSel).sort((a,b)=>(b.score??0)-(a.score??0));
-  const total=allRows().filter(r=>r.status===snapSel).length;
+  const rows=(D.sectors||[]).filter(r=>normStatus(r.status)===snapSel).sort((a,b)=>(b.score??0)-(a.score??0));
+  const total=allRows().filter(r=>normStatus(r.status)===snapSel).length;
   const body=[];
   rows.forEach(r=>{
     const isOpen=sopen.has(r.name),list=S?S.stocks.filter(x=>inGrp(x,r.name)).sort((a,b)=>b.rs-a.rs).slice(0,20):[];
@@ -820,7 +845,7 @@ function allRows(){
   const base=D.sectors||[],sm={};
   ((S&&S.groups_summary)||[]).forEach(r=>sm[r.name.toLowerCase()]=r);
   const have=new Set(base.map(r=>r.name.toLowerCase()));
-  const rows=base.map(r=>{const x=sm[r.name.toLowerCase()];return Object.assign({},r,x?{rs:x.rs,above50:x.above50,setups:x.setups,n:x.n}:{})});
+  const rows=base.map(r=>{const x=sm[r.name.toLowerCase()];return Object.assign({},r,x?{category:r.category||x.kind,parent:r.parent||x.parent,d:r.d??x.d,w:r.w??x.w,m:r.m??x.m,q:r.q??x.q,m_chg:r.m_chg??x.m_chg,status:normStatus(r.status)||normStatus(x.status),rs:x.rs,above50:x.above50,setups:x.setups,n:x.n}:{})});
   ((S&&S.groups_summary)||[]).filter(r=>!have.has(r.name.toLowerCase())).forEach(r=>rows.push({name:r.name,category:r.kind,parent:r.parent,d:r.d,w:r.w,m:r.m,q:r.q,m_chg:r.m_chg,status:r.status,rs:r.rs,above50:r.above50,setups:r.setups,n:r.n,stock:1}));
   return rows;
 }
@@ -840,7 +865,7 @@ function rotation(app){
   }
   app.append(panel("State","var(--c4)",bar(["All","LEADING","STRENGTHENING","WEAKENING","WEAKEST"],st,v=>{st=v;rotLim=PAGE_STEP},c=>c==="All"?"All states":c[0]+c.slice(1).toLowerCase())));
   const gqLow=grpQ.toLowerCase();
-  rows=rows.filter(r=>(cat==="All"||r.category===cat)&&(gp==="All"||r.parent===gp)&&(st==="All"||r.status===st)&&(!gqLow||(r.name||"").toLowerCase().includes(gqLow)||(r.parent||"").toLowerCase().includes(gqLow)));
+  rows=rows.filter(r=>(cat==="All"||r.category===cat)&&(gp==="All"||r.parent===gp)&&(st==="All"||normStatus(r.status)===st)&&(!gqLow||(r.name||"").toLowerCase().includes(gqLow)||(r.parent||"").toLowerCase().includes(gqLow)));
   rows.sort((a,b)=>{const x=a[sortK],y=b[sortK];return typeof x==="string"?sortDir*x.localeCompare(y):sortDir*((x??-1e9)-(y??-1e9))});
   const cols=[["name","Group"],["d","D %"],["w","W %"],["m","M %"],["q","Q %"],["m_chg","M chg"],["status","State"],["rs","Med RS"],["above50","> EMA50 %"],["setups","Setups"]];
   const head=el("tr",{},cols.map(([k,l])=>{const th=el("th",{},l+(k===sortK?(sortDir<0?" ▾":" ▴"):""));th.onclick=()=>{if(sortK===k)sortDir*=-1;else{sortK=k;sortDir=k==="name"?1:-1}render()};return th}));
@@ -851,7 +876,7 @@ function rotation(app){
     const tr=el("tr",{class:"grp"},[
       el("td",{},[(isOpen?"▾ ":"▸ ")+r.name,el("small",{},[r.category||"",r.parent?" · "+r.parent:"",r.close!=null?" · "+n(r.close):"",r.stock?" · from stocks":"",S?" · "+list.length+" stocks":""].join(""))]),
       ...["d","w","m","q","m_chg"].map(k=>el("td",{class:cl(r[k])},sg(r[k]))),
-      el("td",{},el("span",{class:"tag",style:"color:"+(COL[r.status]||"inherit")},r.status||"–")),
+      el("td",{},el("span",{class:"tag",style:"color:"+(COL[normStatus(r.status)]||"inherit")},normStatus(r.status)||"–")),
       el("td",{class:rsc(r.rs)},n(r.rs,0)),el("td",{},n(r.above50,0)),el("td",{},r.setups??"–")]);
     tr.onclick=()=>{isOpen?open.delete(r.name):open.add(r.name);render()};body.push(tr);
     if(isOpen){
@@ -969,7 +994,7 @@ if ("serviceWorker" in navigator) {
     swReloaded=true;sessionStorage.setItem("mcc_sw_reloaded","1");location.reload();
   });
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=7").then(r=>r.update()).catch(() => {});
+    navigator.serviceWorker.register("./sw.js?v=8").then(r=>r.update()).catch(() => {});
   });
 }
 </script>
