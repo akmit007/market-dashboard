@@ -1,4 +1,4 @@
-const CACHE_NAME = "market-dashboard-v4.3";
+const CACHE_NAME = "market-dashboard-v4.5";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
