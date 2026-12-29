@@ -132,7 +132,7 @@ function loadFavs(){
   try{
     const raw=localStorage.getItem(FAV_KEY);
     const arr=raw?JSON.parse(raw):[];
-    return Array.isArray(arr)?arr.map(String):[];
+    return Array.isArray(arr)?arr.map(x=>String(x).toUpperCase()):[];
   }catch(e){return []}
 }
 function saveFavs(){
@@ -144,6 +144,17 @@ function toggleFav(sym){
   if(favs.has(k))favs.delete(k);else favs.add(k);
   saveFavs();
   render();
+}
+
+function getStockGroups(x){
+  if(!x)return [];
+  if(Array.isArray(x.groups))return x.groups;
+  if(Array.isArray(x.g))return x.g;
+  if(typeof x.groups==="string")return x.groups.split(/[|,;]/).map(s=>s.trim()).filter(Boolean);
+  return [];
+}
+function getStockSym(x){
+  return String((x&&(x.s||x.symbol||x.ticker||x.name))||"").trim().toUpperCase();
 }
 
 const el=(t,a={},c=[])=>{const e=document.createElement(t);for(const k in a)k==="class"?e.className=a[k]:e.setAttribute(k,a[k]);[].concat(c).forEach(x=>{if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)))});return e};
@@ -172,11 +183,12 @@ function exportCSV(list,filename){
   const lines=[headers.map(esc).join(",")];
   list.forEach(x=>{
     const a=ACT.includes(x.setup);
+    const sym=getStockSym(x);
     lines.push([
-      x.s,x.rs??"",x.score??"",x.setup??"",x.close??"",x.mcap??"",x.d??"",
+      sym,x.rs??"",x.score??"",x.setup??"",x.close??"",x.mcap??"",x.d??"",
       a?(x.ref??""):"",a?(x.stop??""):"",a?(x.risk??""):"",
-      favs.has(String(x.s||"").toUpperCase())?"YES":"NO",
-      (x.groups||[]).join(" | ")
+      favs.has(sym)?"YES":"NO",
+      getStockGroups(x).join(" | ")
     ].map(esc).join(","));
   });
   const blob=new Blob(["\uFEFF"+lines.join("\n")],{type:"text/csv;charset=utf-8;"});
@@ -244,16 +256,38 @@ function spark(v,w=160,h=48){
 }
 
 function matchIndexStocks(name){
-  if(!S||!S.stocks)return [];
-  const norm=String(name||"").toLowerCase().replace(/[^a-z0-9]/g,"");
-  if(norm==="nifty500")return S.stocks.slice();
-  return S.stocks.filter(x=>{
-    if(x.groups&&x.groups.some(g=>String(g).toLowerCase().replace(/[^a-z0-9]/g,"")===norm))return true;
-    if(norm==="largecap"&&x.mcap>=100000)return true;
+  if(!S||!Array.isArray(S.stocks))return [];
+  const raw=String(name||"").toLowerCase().trim();
+  const norm=raw.replace(/[^a-z0-9]/g,"");
+  if(norm==="nifty500"||raw.includes("nifty 500"))return S.stocks.slice();
+  const aliases={
+    nifty50:["nifty50","nse50","cnx50","nifty","benchmark"],
+    niftynext50:["niftynext50","next50","juniornifty"],
+    niftymidcap100:["niftymidcap100","midcap100","niftymidcap","midcap"],
+    niftysmallcap100:["niftysmallcap100","smallcap100","niftysmallcap","smallcap"],
+    banknifty:["banknifty","niftybank"],
+    finnifty:["finnifty","niftyfinservice"]
+  };
+  const keys=new Set([norm]);
+  for(const k in aliases){
+    if(aliases[k].includes(norm)||raw.includes(k.replace(/([a-z]+)([0-9]+)/,"$1 $2"))){
+      aliases[k].forEach(a=>keys.add(a));
+    }
+  }
+  const matched=S.stocks.filter(x=>{
+    const gs=getStockGroups(x);
+    if(gs.some(g=>{
+      const gn=String(g).toLowerCase().replace(/[^a-z0-9]/g,"");
+      return keys.has(gn)||[...keys].some(k=>k.length>=5&&(gn.includes(k)||k.includes(gn)));
+    }))return true;
+    const ixArr=Array.isArray(x.indices)?x.indices:(Array.isArray(x.index)?x.index:[]);
+    if(ixArr.some(g=>keys.has(String(g).toLowerCase().replace(/[^a-z0-9]/g,""))))return true;
+    if((norm==="largecap"||keys.has("nifty50"))&&x.mcap>=100000)return true;
     if(norm==="midcap"&&x.mcap>=25000&&x.mcap<100000)return true;
     if(norm==="smallcap"&&x.mcap>0&&x.mcap<25000)return true;
     return false;
   });
+  return matched;
 }
 
 function toggleIx(name){
@@ -265,13 +299,14 @@ function toggleIx(name){
 
 function ixPanel(){
   if(!ixSel)return null;
-  const list=matchIndexStocks(ixSel).sort((a,b)=>b.rs-a.rs);
+  const rawList=matchIndexStocks(ixSel);
+  const list=rawList.slice().sort((a,b)=>(b.rs??-1)-(a.rs??-1));
   const norm=String(ixSel).toLowerCase().replace(/[^a-z0-9]/g,"");
-  const isCapFallback=!S||!S.stocks.some(x=>x.groups&&x.groups.some(g=>String(g).toLowerCase().replace(/[^a-z0-9]/g,"")===norm));
+  const hasTag=!!(S&&Array.isArray(S.stocks)&&S.stocks.some(x=>getStockGroups(x).some(g=>String(g).toLowerCase().replace(/[^a-z0-9]/g,"")===norm)));
   let noteTxt="";
   if(!S)noteTxt="stocks.json not found yet.";
   else if(!list.length)noteTxt="Is index ("+ixSel+") ke stocks ka tag abhi stocks.json mein nahi mila.";
-  else if(isCapFallback&&["largecap","midcap","smallcap"].includes(norm))noteTxt="Market cap ke hisab se dikhaya ja raha hai (RS sorted).";
+  else if(!hasTag&&["nifty50","largecap","midcap","smallcap"].includes(norm))noteTxt="stocks.json mein index tag nahi mila, isliye Market Cap ke hisab se top stocks dikhaye ja rahe hain (RS sorted).";
   else noteTxt="RS rating ke hisab se sorted. Chart ke liye stock name par tap karein.";
   const shown=Math.min(ixLim,list.length);
   const safeName=norm||"index";
@@ -435,7 +470,7 @@ function groupView(app){
   app.append(el("div",{class:"tools"},[chip("← Back to all groups",false,()=>{qg=null;qz="All";render();toAnchor()})]));
   app.append(el("h2",{style:"margin-top:4px"},qg+" · stocks"));
   app.append(tfPanel());
-  const list=S.stocks.filter(x=>inGrp(x,qg)&&x.rel&&x.rel[qt]!=null&&x.mom&&x.mom[qt]!=null).map(x=>({name:x.s,m:x.rel[qt],m_chg:x.mom[qt],score:x.rs,rs:x.rs,tv:tv(x.s)}));
+  const list=S.stocks.filter(x=>inGrp(x,qg)&&x.rel&&x.rel[qt]!=null&&x.mom&&x.mom[qt]!=null).map(x=>({name:getStockSym(x),m:x.rel[qt],m_chg:x.mom[qt],score:x.rs,rs:x.rs,tv:tv(getStockSym(x))}));
   if(!list.length){app.append(el("p",{class:"note"},"No stocks with enough history for "+TF[qt]+" in this group."));return}
   app.append(zoomPanel(list));
   const sorted=list.slice().sort(byScore);
@@ -449,8 +484,8 @@ function groupView(app){
   app.append(el("p",{class:"note"},"All stocks in this group with market cap 500 Cr+, regardless of the RS and setup filters."+RELNOTE+" Research view only, not a trade instruction."));
 }
 
-const pass=x=>x.rs>=minRS&&(setupF==="All"||x.setup===setupF)&&(!q||x.s.toLowerCase().includes(q.toLowerCase()));
-const inGrp=(x,g)=>x.groups&&x.groups.some(y=>y.toLowerCase()===g.toLowerCase());
+const pass=x=>x._missing||((x.rs??0)>=minRS&&(setupF==="All"||x.setup===setupF)&&(!q||getStockSym(x).toLowerCase().includes(q.toLowerCase())));
+const inGrp=(x,g)=>getStockGroups(x).some(y=>String(y).toLowerCase()===String(g).toLowerCase());
 
 function stockTable(list,flat){
   const cols=[["s","Stock"],["rs","RS"],["score","Score"],["setup","Setup"],["close","Close"],["mcap","MCap Cr"],["d","D %"],["ref","Ref"],["stop","Stop"],["risk","Risk %"]];
@@ -460,14 +495,15 @@ function stockTable(list,flat){
   ]);
   const rows=list.map(x=>{
     const a=ACT.includes(x.setup);
-    const sym=String(x.s||"").toUpperCase();
+    const sym=getStockSym(x);
     const isFav=favs.has(sym);
     const star=el("button",{class:"star-btn"+(isFav?" on":""),title:isFav?"Remove from watchlist":"Add to watchlist"},isFav?"★":"☆");
     star.onclick=(ev)=>{ev.stopPropagation();toggleFav(sym)};
+    const gs=getStockGroups(x);
     return el("tr",{},[
       el("td",{class:"fav-col"},star),
-      el("td",{class:"sym"},[el("a",{href:tv(x.s),target:"_blank",rel:"noopener noreferrer"},x.s),flat?el("small",{},(x.groups||[]).slice(0,3).join(", ")):null]),
-      el("td",{class:rsc(x.rs)},x.rs),el("td",{},x.score),
+      el("td",{class:"sym"},[el("a",{href:tv(sym),target:"_blank",rel:"noopener noreferrer"},sym),flat?el("small",{},gs.slice(0,3).join(", ")):null]),
+      el("td",{class:rsc(x.rs)},x.rs??"–"),el("td",{},x.score??"–"),
       el("td",{},a||x.setup==="Extended"?el("span",{class:"tag"},x.setup):"–"),
       el("td",{},n(x.close)),el("td",{},n(x.mcap,0)),el("td",{class:cl(x.d)},sg(x.d)),
       el("td",{},a?n(x.ref):"–"),el("td",{},a?n(x.stop):"–"),el("td",{},a?n(x.risk,1):"–")
@@ -560,7 +596,7 @@ function rotation(app){
 function stocks(app){
   if(!S){app.append(el("p",{class:"note"},"stocks.json not found yet. Run the GitHub Actions workflow once."));return}
   const cats={};(S.groups_summary||[]).forEach(r=>cats[r.name]=r.kind);(D.sectors||[]).forEach(r=>cats[r.name]=r.category);
-  const names=[...new Set(S.stocks.flatMap(x=>x.groups||[]))].sort();
+  const names=[...new Set(S.stocks.flatMap(x=>getStockGroups(x)))].sort();
   const sel=el("select",{},[el("option",{value:"All"},"All groups")]);
   ["Sector","Sub-sector","Theme","Industry"].forEach(c=>{const og=el("optgroup",{label:c});names.filter(g=>cats[g]===c).forEach(g=>og.append(el("option",{value:g},g)));if(og.children.length)sel.append(og)});
   names.filter(g=>!cats[g]).forEach(g=>sel.append(el("option",{value:g},g)));
@@ -579,10 +615,23 @@ function stocks(app){
 }
 
 function watchlist(app){
-  if(!S){app.append(el("p",{class:"note"},"stocks.json not found yet."));return}
-  const list=S.stocks.filter(x=>favs.has(String(x.s||"").toUpperCase())).filter(pass);
-  list.sort((a,b)=>{const x=a[sS],y=b[sS];return typeof x==="string"?dS*x.localeCompare(y):dS*((x??-1e9)-(y??-1e9))});
   const tools=el("div",{class:"tools"});
+  const favArr=[...favs];
+  if(!S){
+    const rawList=favArr.map(sym=>({s:sym,rs:"–",score:"–",setup:"–",close:null,mcap:null,d:null,groups:[],_missing:true}));
+    const clr=favArr.length?chip("Clear all ("+favArr.length+")",false,()=>{favs.clear();saveFavs();render()}):null;
+    if(clr)tools.append(clr);
+    app.append(panel("Watchlist / Favourites ("+favArr.length+")","var(--c4)",tools));
+    app.append(el("p",{class:"note"},"stocks.json abhi load nahi hua, lekin saved symbols: "+(favArr.length?favArr.join(", "):"Koi nahi")));
+    if(rawList.length)app.append(el("div",{class:"wrap"},stockTable(rawList,true)));
+    return;
+  }
+  const stockMap=new Map(S.stocks.map(x=>[getStockSym(x),x]));
+  const list=favArr.map(sym=>{
+    const hit=stockMap.get(sym);
+    return hit||Object.assign({s:sym,rs:0,score:0,setup:"–",close:null,mcap:null,d:null,groups:[]},{_missing:true});
+  }).filter(x=>x._missing||pass(x));
+  list.sort((a,b)=>{if(a._missing&&!b._missing)return 1;if(!a._missing&&b._missing)return -1;const x=a[sS],y=b[sS];return typeof x==="string"?dS*x.localeCompare(y):dS*((x??-1e9)-(y??-1e9))});
   if(list.length){
     const ex=el("button",{class:"chip export-btn"},"⬇ Export Watchlist CSV");
     ex.onclick=()=>exportCSV(list,"watchlist.csv");
@@ -596,10 +645,6 @@ function watchlist(app){
   app.append(panel("Watchlist / Favourites ("+favs.size+")","var(--c4)",tools));
   if(!favs.size){
     app.append(el("p",{class:"note"},"Kisi bhi stock ke aage ☆ (star) par tap karke yahan save karein. Yeh browser mein safe rehta hai."));
-    return;
-  }
-  if(!list.length){
-    app.append(el("p",{class:"note"},"Current RS/Setup filter mein watchlist ka koi stock match nahi hua."));
     return;
   }
   const shown=Math.min(lim,list.length);
@@ -631,8 +676,10 @@ function render(){
   app.append(t);
   if(tab==="scr"){screener(app);return}
   if(tab==="rot")topSection(app);
-  app.append(panel("RS rating","var(--c2)",bar(RSF,minRS,v=>{minRS=v;lim=PAGE_STEP;rotLim=PAGE_STEP},v=>v?"RS "+v+"+":"All RS")),
-    panel("Setup","var(--c3)",bar(SETF,setupF,v=>{setupF=v;lim=PAGE_STEP;rotLim=PAGE_STEP},v=>v==="All"?"All setups":v)));
+  if(tab!=="fav"){
+    app.append(panel("RS rating","var(--c2)",bar(RSF,minRS,v=>{minRS=v;lim=PAGE_STEP;rotLim=PAGE_STEP},v=>v?"RS "+v+"+":"All RS")),
+      panel("Setup","var(--c3)",bar(SETF,setupF,v=>{setupF=v;lim=PAGE_STEP;rotLim=PAGE_STEP},v=>v==="All"?"All setups":v)));
+  }
   if(tab==="rot")rotation(app);
   else if(tab==="stk")stocks(app);
   else watchlist(app);
