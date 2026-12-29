@@ -2,103 +2,237 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="X-Content-Type-Options" content="nosniff">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Market Command Centre</title>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#1b4f9c">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f3f5f8;--card:#fff;--ink:#14202e;--mute:#66748a;--line:#dde3ec;--lead:#0c8a4f;--str:#1b4f9c;--weak:#c47a00;--worst:#c8372d;--chip:#e8eef8;--c1:#2f6fd6;--c2:#1f9d6b;--c3:#d9822b;--c4:#8e5bd6}
-@media(prefers-color-scheme:dark){:root{--bg:#0e141c;--card:#161e29;--ink:#e6ecf4;--mute:#8d9bb0;--line:#263243;--lead:#3ec486;--str:#6ea2f0;--weak:#e3a73a;--worst:#ef6a5f;--chip:#1e2b3d;--c1:#4f86e0;--c2:#2fae78;--c3:#dd8a2e;--c4:#9a6be6}}
+:root{
+  --bg:#f2f5f9;--card:#ffffff;--ink:#132030;--mute:#5f6f85;--line:#dce3ed;
+  --lead:#0b874d;--str:#1b4f9c;--weak:#b87000;--worst:#c4332a;
+  --chip:#e8eef8;--c1:#2563eb;--c2:#0f9162;--c3:#d97706;--c4:#7c3aed;
+  --star:#d97706;
+  --shadow:0 2px 8px rgba(15,23,42,.05);
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#0b1118;--card:#131b26;--ink:#e7edf5;--mute:#8fa0b8;--line:#243144;
+    --lead:#34c785;--str:#6ea2f0;--weak:#e5a93b;--worst:#f06a5f;
+    --chip:#1c293a;--c1:#5089e8;--c2:#2eb886;--c3:#e09134;--c4:#9f75ec;
+    --star:#fbbf24;
+    --shadow:0 2px 10px rgba(0,0,0,.35);
+  }
+}
 *{box-sizing:border-box}
-body{margin:0;overflow-x:hidden;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-main{padding:14px;max-width:1000px;margin:auto}
-h1{margin:0;font-size:20px;font-weight:600}
+html{scroll-behavior:smooth}
+body{margin:0;overflow-x:hidden;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
+main{padding:14px 14px 64px;max-width:1040px;margin:auto}
+h1{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em}
 h2{font-size:15px;margin:22px 0 8px;font-weight:600}
 .sub{color:var(--mute);font-size:12px;margin:2px 0 4px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:var(--shadow)}
 .hero{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:10px}
-.hero b{font-size:26px;font-weight:600;display:block}
+.hero b{font-size:26px;font-weight:700;display:block;letter-spacing:-.02em}
 .hero span{color:var(--mute);font-size:12px}
-.pos{color:var(--lead)}.neg{color:var(--worst)}.mid{color:var(--str)}
+.pos{color:var(--lead);font-weight:500}.neg{color:var(--worst);font-weight:500}.mid{color:var(--str);font-weight:500}
 .snap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
-.snap button{background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:8px 5px;border-top-width:3px;min-width:0}.snap button.on{outline:2px solid var(--ac);background:var(--chip)}
-.snap b{font-size:20px;display:block}.snap span{font-size:9px;white-space:nowrap;color:var(--mute)}
+.snap button{background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:8px 7px;border-top-width:3px;min-width:0;box-shadow:var(--shadow);transition:transform .12s,background .12s}
+.snap button:active{transform:scale(.98)}
+.snap button.on{outline:2px solid var(--ac);background:var(--chip)}
+.snap b{font-size:20px;display:block;font-weight:700}.snap span{font-size:9px;white-space:nowrap;color:var(--mute)}
 .tools{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;align-items:center}
-.chip,select,input{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;border-radius:18px;font:inherit}
-.chip{cursor:pointer;white-space:nowrap}
-.chip.on{background:var(--ac,var(--str));border-color:var(--ac,var(--str));color:#fff}
+.chip,select,input{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;border-radius:18px;font:inherit;font-size:13px}
+.chip{cursor:pointer;white-space:nowrap;transition:background .12s,border-color .12s}
+.chip:active{transform:scale(.97)}
+.chip.on{background:var(--ac,var(--str));border-color:var(--ac,var(--str));color:#fff;font-weight:500}
+.chip.more-btn{background:var(--chip);border-color:var(--line);font-weight:600;color:var(--str);padding:8px 16px}
+.chip.export-btn{background:var(--card);border-color:var(--c2);color:var(--c2);font-weight:600}
 .tabs .chip{padding:8px 18px;font-weight:500}
-input{min-width:140px}
-.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:8px}
+input{min-width:140px;flex:1 1 160px;max-width:280px}
+.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
 table{border-collapse:collapse;width:100%;min-width:600px}
 th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
-th{font-weight:500;color:var(--mute);font-size:12px;cursor:pointer;user-select:none}
-th:first-child,td:first-child{text-align:left}
+thead th{position:sticky;top:0;background:var(--card);z-index:2;font-weight:600;color:var(--mute);font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;cursor:pointer;user-select:none}
+th:first-child,td:first-child,th.fav-col,td.fav-col{text-align:left}
+td.fav-col,th.fav-col{width:34px;padding-right:4px;text-align:center}
 tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:rgba(37,99,235,.04)}
 tr.grp{cursor:pointer}
-td small{display:block;color:var(--mute);font-size:11px}
+td small{display:block;color:var(--mute);font-size:11px;font-weight:400}
 td.inner{padding:0;background:var(--bg)}
-td.inner .wrap{border:0;border-radius:0;background:transparent}
+td.inner .wrap{border:0;border-radius:0;background:transparent;box-shadow:none}
 .sym{font-weight:600}.sym a{color:var(--str);text-decoration:none}
-.tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;background:var(--chip)}
+.sym a:hover{text-decoration:underline}
+.star-btn{background:transparent;border:0;cursor:pointer;font-size:16px;line-height:1;padding:2px 4px;color:var(--mute)}
+.star-btn.on{color:var(--star)}
+.tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:500;background:var(--chip)}
 .note{color:var(--mute);font-size:12px;margin:8px 0}
+.off-banner{display:none;background:#fef3c7;color:#78350f;border:1px solid #f59e0b;border-radius:10px;padding:9px 12px;font-size:12px;margin:8px 0}
+.off-banner.show{display:block}
+@media(prefers-color-scheme:dark){.off-banner{background:#3b2606;color:#fde68a;border-color:#b45309}}
 svg text{font:10px "IBM Plex Sans",sans-serif;fill:var(--ink)}
-.panel{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--ac);border-radius:8px;padding:8px 10px;margin:8px 0}
-.panel .pl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--ac)}
+.panel{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--ac);border-radius:10px;padding:9px 11px;margin:8px 0;box-shadow:var(--shadow)}
+.panel .pl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ac)}
 .panel .tools{margin:6px 0 0}
-.tabbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin:12px 0 4px}
-.tabbar button{border:0;border-radius:9px;padding:10px 2px;font:inherit;font-weight:600;font-size:13px;background:transparent;color:var(--tc);cursor:pointer}
+.tabbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin:12px 0 4px;box-shadow:var(--shadow)}
+.tabbar button{border:0;border-radius:9px;padding:10px 2px;font:inherit;font-weight:600;font-size:12.5px;background:transparent;color:var(--tc);cursor:pointer;transition:background .15s,color .15s}
 .tabbar button.on{background:var(--tc);color:#fff}
 svg{max-width:100%}
 .toptab th,.toptab td{padding:7px 5px;font-size:12px}
 .toptab td:first-child{white-space:normal;min-width:120px;padding-left:8px}
 .toptab th:first-child{padding-left:8px}
-.brand{display:flex;align-items:center;gap:12px;margin-bottom:2px}
-.logo{height:64px;width:auto;flex:none}
+.brand{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:2px}
+.brand-left{display:flex;align-items:center;gap:12px}
+.logo{height:58px;width:auto;flex:none;border-radius:10px}
 .ixgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
-.ix{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0;cursor:pointer;transition:outline .1s,background .1s}
+.ix{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0;cursor:pointer;box-shadow:var(--shadow);transition:outline .1s,background .1s,transform .12s}
+.ix:active{transform:scale(.98)}
 .ix:hover,.ix.on{outline:2px solid var(--c1);background:var(--chip)}
 .ix .nm{font-size:11px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
-.ix b{font-size:17px;display:block;font-weight:600}
+.ix b{font-size:17px;display:block;font-weight:700}
 .ix span{font-size:11px;display:block}
 .ix small{display:block;color:var(--mute);font-size:9px;margin-top:2px}
 .ix svg{display:block;margin-top:2px;width:100%;height:auto}
-.hero.clickable{cursor:pointer}
+.hero.clickable{cursor:pointer;transition:outline .1s,background .1s}
 .hero.clickable:hover,.hero.on{outline:2px solid var(--c1);background:var(--chip)}
+.pager{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:10px 0}
+.btt{position:fixed;right:14px;bottom:16px;z-index:20;background:var(--str);color:#fff;border:0;border-radius:24px;padding:8px 14px;font:600 12px "IBM Plex Sans",sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.22);cursor:pointer;display:none}
+.btt.show{display:inline-flex;align-items:center;gap:4px}
 </style>
 </head>
 <body>
 <main>
-  <div class="brand"><img class="logo" src="logo.png" alt="Amit" onerror="this.style.display='none'"><div><h1>Market Command Centre</h1><div class="sub">Created by Amit</div></div></div>
+  <div class="brand">
+    <div class="brand-left">
+      <img class="logo" src="logo.png" alt="Amit" onerror="this.style.display='none'">
+      <div><h1>Market Command Centre</h1><div class="sub">Created by Amit</div></div>
+    </div>
+    <button class="chip" id="refBtn" title="Refresh data">↻ Refresh</button>
+  </div>
+  <div class="off-banner" id="offBanner">Offline mode: Internet connection nahi hai. Aakhiri saved data dikhaya ja raha hai.</div>
   <div class="sub" id="upd">Loading data…</div>
   <div id="app"></div>
   <p class="note" style="text-align:center;margin-top:28px">Created by Amit · Research view only, not investment advice.</p>
 </main>
+<button class="btt" id="btt" aria-label="Back to top">↑ Top</button>
 <script>
 const COL={LEADING:"var(--lead)",STRENGTHENING:"var(--str)",WEAKENING:"var(--weak)",WEAKEST:"var(--worst)"};
 const ACT=["Breakout","Near breakout","Pullback","Early recovery"];
 const RSF=[0,60,70,80,90],SETF=["All",...ACT];
-let D=null,S=null,tab="rot",cat="All",st="All",sortK="rs",sortDir=-1,minRS=0,setupF="All",grp="All",q="",sS="rs",dS=-1,lim=200,gk="All",gp="All",gS="rs",gD=-1,qk="Sector",qp="All",qz="All",qt=0,qg=null,snapSel=null,ixSel=null,ixLim=100,topBy="rs",topN=3;
+const PAGE_STEP=20;
+const FAV_KEY="mcc_watchlist_v1";
+let D=null,S=null,tab="rot",cat="All",st="All",sortK="rs",sortDir=-1,minRS=0,setupF="All",grp="All",grpQ="",q="",sS="rs",dS=-1,lim=PAGE_STEP,rotLim=PAGE_STEP,gk="All",gp="All",gS="rs",gD=-1,qk="Sector",qp="All",qz="All",qt=0,qg=null,snapSel=null,ixSel=null,ixLim=PAGE_STEP,topBy="rs",topN=3;
 const open=new Set(),gopen=new Set(),sopen=new Set(),topOpen=new Set(),NS="http://www.w3.org/2000/svg";
+let favs=new Set(loadFavs());
+
+function loadFavs(){
+  try{
+    const raw=localStorage.getItem(FAV_KEY);
+    const arr=raw?JSON.parse(raw):[];
+    return Array.isArray(arr)?arr.map(String):[];
+  }catch(e){return []}
+}
+function saveFavs(){
+  try{localStorage.setItem(FAV_KEY,JSON.stringify([...favs]))}catch(e){}
+}
+function toggleFav(sym){
+  const k=String(sym||"").toUpperCase();
+  if(!k)return;
+  if(favs.has(k))favs.delete(k);else favs.add(k);
+  saveFavs();
+  render();
+}
+
 const el=(t,a={},c=[])=>{const e=document.createElement(t);for(const k in a)k==="class"?e.className=a[k]:e.setAttribute(k,a[k]);[].concat(c).forEach(x=>{if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)))});return e};
 const sv=(t,a={},c=[])=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);[].concat(c).forEach(x=>{if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)))});return e};
 const n=(v,d=2)=>v==null||isNaN(v)?"–":Number(v).toLocaleString("en-IN",{minimumFractionDigits:d,maximumFractionDigits:d});
 const sg=v=>v==null||isNaN(v)?"–":(v>0?"+":"")+n(v);
 const cl=v=>v>0?"pos":v<0?"neg":"";
 const rsc=v=>v>=80?"pos":v>=60?"mid":"";
-const tv=s=>"https://www.tradingview.com/chart/?symbol="+encodeURIComponent("NSE:"+s.replace(/[&-]/g,"_"));
+const tv=s=>"https://www.tradingview.com/chart/?symbol="+encodeURIComponent("NSE:"+String(s||"").replace(/[&-]/g,"_"));
+
+function updateOnlineBanner(){
+  const b=document.getElementById("offBanner");
+  if(b)b.classList.toggle("show",!navigator.onLine);
+}
+window.addEventListener("online",()=>{updateOnlineBanner();load()});
+window.addEventListener("offline",updateOnlineBanner);
+updateOnlineBanner();
+
+function exportCSV(list,filename){
+  if(!list||!list.length)return;
+  const headers=["Symbol","RS","Score","Setup","Close","MCap_Cr","Day_Pct","Ref","Stop","Risk_Pct","Watchlist","Groups"];
+  const esc=v=>{
+    const s=v==null?"":String(v);
+    return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
+  };
+  const lines=[headers.map(esc).join(",")];
+  list.forEach(x=>{
+    const a=ACT.includes(x.setup);
+    lines.push([
+      x.s,x.rs??"",x.score??"",x.setup??"",x.close??"",x.mcap??"",x.d??"",
+      a?(x.ref??""):"",a?(x.stop??""):"",a?(x.risk??""):"",
+      favs.has(String(x.s||"").toUpperCase())?"YES":"NO",
+      (x.groups||[]).join(" | ")
+    ].map(esc).join(","));
+  });
+  const blob=new Blob(["\uFEFF"+lines.join("\n")],{type:"text/csv;charset=utf-8;"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;a.download=filename||"market-stocks.csv";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+
+function pagerBar(shown,total,step,onMore,onReset,label,exportList,exportName){
+  const wrap=el("div",{class:"pager"});
+  wrap.append(el("span",{class:"note",style:"margin:0"},`Showing ${shown} of ${total} ${label}`));
+  const btns=el("div",{class:"tools",style:"margin:0"});
+  if(exportList&&exportList.length){
+    const ex=el("button",{class:"chip export-btn"},`⬇ CSV (${exportList.length})`);
+    ex.onclick=()=>exportCSV(exportList,exportName);
+    btns.append(ex);
+  }
+  if(total>shown){
+    const next=Math.min(step,total-shown);
+    const b=el("button",{class:"chip more-btn"},`Show ${next} more ▾`);
+    b.onclick=onMore;btns.append(b);
+  }
+  if(shown>step){
+    const r=el("button",{class:"chip"},`Collapse to ${step} ▴`);
+    r.onclick=onReset;btns.append(r);
+  }
+  wrap.append(btns);
+  return wrap;
+}
 
 async function load(){
-  const j=async u=>{try{const r=await fetch(u+"?t="+Date.now(),{cache:"no-store"});return r.ok?await r.json():null}catch(e){return null}};
-  [D,S]=await Promise.all([j("data.json"),j("stocks.json")]);
   const u=document.getElementById("upd");
-  if(!D){u.textContent="Could not load data.json. Check the file in the repo.";return}
-  let msg="Index data: "+(D.last_updated||"unknown")+(S?" · Stocks: "+S.last_updated:"");
-  const t=Date.parse(String(D.last_updated||"").replace(/\s*IST\s*$/,"")+" +05:30");
-  if(!isNaN(t)&&Date.now()-t>4*864e5)msg+=" · data is more than 4 days old, check the GitHub Actions run";
-  u.textContent=msg;render();
+  const rb=document.getElementById("refBtn");
+  if(rb)rb.textContent="…";
+  updateOnlineBanner();
+  try{
+    const j=async url=>{try{const r=await fetch(url+"?t="+Date.now(),{cache:"no-store"});return r.ok?await r.json():null}catch(e){return null}};
+    [D,S]=await Promise.all([j("data.json"),j("stocks.json")]);
+    if(!D){u.textContent="Could not load data.json. Offline cache ya repo check karein.";return}
+    let msg="Index data: "+(D.last_updated||"unknown")+(S?" · Stocks: "+S.last_updated:"");
+    const t=Date.parse(String(D.last_updated||"").replace(/\s*IST\s*$/,"")+" +05:30");
+    if(!isNaN(t)&&Date.now()-t>4*864e5)msg+=" · data is more than 4 days old, check GitHub Actions";
+    u.textContent=msg;render();
+  }catch(err){
+    u.textContent="Error loading dashboard data. Please refresh.";
+  }finally{
+    if(rb)rb.textContent="↻ Refresh";
+  }
 }
+
+document.getElementById("refBtn").onclick=()=>load();
+const btt=document.getElementById("btt");
+window.addEventListener("scroll",()=>{btt.classList.toggle("show",window.scrollY>400)},{passive:true});
+btt.onclick=()=>window.scrollTo({top:0,behavior:"smooth"});
 
 function chip(l,on,f){const b=el("button",{class:"chip"+(on?" on":"")},l);b.onclick=f;return b}
 function bar(items,cur,set,fmt){const d=el("div",{class:"tools"});items.forEach(i=>d.append(chip(fmt?fmt(i):i,i===cur,()=>{set(i);render()})));return d}
@@ -124,7 +258,7 @@ function matchIndexStocks(name){
 
 function toggleIx(name){
   ixSel=ixSel===name?null:name;
-  ixLim=100;
+  ixLim=PAGE_STEP;
   snapSel=null;
   render();
 }
@@ -136,16 +270,16 @@ function ixPanel(){
   const isCapFallback=!S||!S.stocks.some(x=>x.groups&&x.groups.some(g=>String(g).toLowerCase().replace(/[^a-z0-9]/g,"")===norm));
   let noteTxt="";
   if(!S)noteTxt="stocks.json not found yet.";
-  else if(!list.length)noteTxt="Is index ("+ixSel+") ke stocks ka tag abhi stocks.json mein nahi mila. update_stocks.py mein groups list mein '"+ixSel+"' add karein.";
-  else if(isCapFallback&&["largecap","midcap","smallcap"].includes(norm))noteTxt="Market cap ke hisab se dikhaya ja raha hai ("+list.length+" stocks, RS sorted).";
-  else noteTxt=list.length+" stocks found (RS sorted). Tap any stock for TradingView chart.";
-  const tools=el("div",{class:"tools"});
-  if(list.length>ixLim)tools.append(chip("Show 100 more ("+(list.length-ixLim)+" left)",false,()=>{ixLim+=100;render()}));
-  tools.append(chip("Close",false,()=>{ixSel=null;render()}));
+  else if(!list.length)noteTxt="Is index ("+ixSel+") ke stocks ka tag abhi stocks.json mein nahi mila.";
+  else if(isCapFallback&&["largecap","midcap","smallcap"].includes(norm))noteTxt="Market cap ke hisab se dikhaya ja raha hai (RS sorted).";
+  else noteTxt="RS rating ke hisab se sorted. Chart ke liye stock name par tap karein.";
+  const shown=Math.min(ixLim,list.length);
+  const safeName=norm||"index";
   return panel(ixSel+" · stocks ("+list.length+")","var(--c1)",el("div",{},[
     el("p",{class:"note"},noteTxt),
-    list.length?el("div",{class:"wrap",style:"margin-top:6px"},stockTable(list.slice(0,ixLim),false)):null,
-    tools
+    list.length?el("div",{class:"wrap",style:"margin-top:6px"},stockTable(list.slice(0,shown),false)):null,
+    list.length?pagerBar(shown,list.length,PAGE_STEP,()=>{ixLim+=PAGE_STEP;render()},()=>{ixLim=PAGE_STEP;render()},"stocks",list,safeName+"-stocks.csv"):null,
+    el("div",{class:"tools"},[chip("Close",false,()=>{ixSel=null;render()})])
   ]));
 }
 
@@ -196,13 +330,13 @@ function snapPanel(){
   const total=allRows().filter(r=>r.status===snapSel).length;
   const body=[];
   rows.forEach(r=>{
-    const isOpen=sopen.has(r.name),list=S?S.stocks.filter(x=>inGrp(x,r.name)).sort((a,b)=>b.rs-a.rs).slice(0,30):[];
+    const isOpen=sopen.has(r.name),list=S?S.stocks.filter(x=>inGrp(x,r.name)).sort((a,b)=>b.rs-a.rs).slice(0,20):[];
     const tr=el("tr",{class:"grp"},[el("td",{style:"font-weight:600"},(isOpen?"▾ ":"▸ ")+r.name),...["d","w","m","m_chg"].map(k=>el("td",{class:cl(r[k])},sg(r[k])))]);
     tr.onclick=()=>{isOpen?sopen.delete(r.name):sopen.add(r.name);render()};body.push(tr);
     if(isOpen)body.push(el("tr",{},el("td",{class:"inner",colspan:5},list.length?el("div",{class:"wrap"},stockTable(list,false)):el("p",{class:"note",style:"padding:0 12px"},S?"No stocks found for this group.":"stocks.json not found yet."))));
   });
   const head=el("tr",{},["Group","D %","W %","M %","M chg"].map(x=>el("th",{style:"cursor:default"},x)));
-  const goAll=chip("See all "+total+" groups in this state →",true,()=>{tab="rot";cat="All";gp="All";st=snapSel;snapSel=null;render();const t=document.getElementById("tabs");if(t&&t.scrollIntoView)t.scrollIntoView()});
+  const goAll=chip("See all "+total+" groups in this state →",true,()=>{tab="rot";cat="All";gp="All";st=snapSel;rotLim=PAGE_STEP;snapSel=null;render();const t=document.getElementById("tabs");if(t&&t.scrollIntoView)t.scrollIntoView()});
   const label=snapSel[0]+snapSel.slice(1).toLowerCase()+" · index groups, tap a group for its top stocks";
   return panel(label,COL[snapSel],el("div",{},[
     rows.length?el("div",{class:"wrap",style:"margin-top:6px"},el("table",{style:"min-width:0"},[el("thead",{},head),el("tbody",{},body)])):el("p",{class:"note"},"No index groups in this state right now."),
@@ -284,7 +418,7 @@ function quadSection(app){
   if(!rows.length){app.append(el("p",{class:"note"},"No momentum data for this view yet. Run the workflow once with the new scanner."));return}
   app.append(zoomPanel(rows));
   const sorted=rows.slice().sort(byScore);
-  const show=qz==="All"?sorted.slice(0,60):sorted.filter(r=>qOf(r)===qz).slice(0,40);
+  const show=qz==="All"?sorted.slice(0,20):sorted.filter(r=>qOf(r)===qz).slice(0,20);
   const info=el("p",{class:"note"},"Tap a dot to see its name and numbers. Tap a group name below to open its stocks.");
   app.append(quad(qz==="All"?rows:show,qz,info,kk==="Index"?["M","M chg"]:["Rel","Mom"]),info);
   if(!show.length)app.append(el("p",{class:"note"},"No groups in this quadrant."));
@@ -305,28 +439,40 @@ function groupView(app){
   if(!list.length){app.append(el("p",{class:"note"},"No stocks with enough history for "+TF[qt]+" in this group."));return}
   app.append(zoomPanel(list));
   const sorted=list.slice().sort(byScore);
-  const show=qz==="All"?sorted.slice(0,60):sorted.filter(r=>qOf(r)===qz).slice(0,40);
+  const show=qz==="All"?sorted.slice(0,20):sorted.filter(r=>qOf(r)===qz).slice(0,20);
   const info=el("p",{class:"note"},"Tap a dot to see the stock and its numbers. Tap a stock name below for its TradingView chart.");
   app.append(quad(qz==="All"?list:show,qz,info,["Rel","Mom"]),info);
   if(!show.length)app.append(el("p",{class:"note"},"No stocks in this quadrant."));
   else app.append(el("div",{class:"wrap"},el("table",{style:"min-width:0"},[
     el("thead",{},el("tr",{},["Stock","Rel %","Momentum","RS"].map(x=>el("th",{style:"cursor:default"},x)))),
-    el("tbody",{},show.map(r=>el("tr",{},[el("td",{class:"sym"},el("a",{href:r.tv,target:"_blank",rel:"noopener"},r.name)),el("td",{class:cl(r.m)},sg(r.m)),el("td",{class:cl(r.m_chg)},sg(r.m_chg)),el("td",{class:rsc(r.rs)},r.rs)])))])));
+    el("tbody",{},show.map(r=>el("tr",{},[el("td",{class:"sym"},el("a",{href:r.tv,target:"_blank",rel:"noopener noreferrer"},r.name)),el("td",{class:cl(r.m)},sg(r.m)),el("td",{class:cl(r.m_chg)},sg(r.m_chg)),el("td",{class:rsc(r.rs)},r.rs)])))])));
   app.append(el("p",{class:"note"},"All stocks in this group with market cap 500 Cr+, regardless of the RS and setup filters."+RELNOTE+" Research view only, not a trade instruction."));
 }
 
 const pass=x=>x.rs>=minRS&&(setupF==="All"||x.setup===setupF)&&(!q||x.s.toLowerCase().includes(q.toLowerCase()));
-const inGrp=(x,g)=>x.groups.some(y=>y.toLowerCase()===g.toLowerCase());
+const inGrp=(x,g)=>x.groups&&x.groups.some(y=>y.toLowerCase()===g.toLowerCase());
 
 function stockTable(list,flat){
   const cols=[["s","Stock"],["rs","RS"],["score","Score"],["setup","Setup"],["close","Close"],["mcap","MCap Cr"],["d","D %"],["ref","Ref"],["stop","Stop"],["risk","Risk %"]];
-  const head=el("tr",{},cols.map(([k,l])=>{const th=el("th",{},l+(flat&&k===sS?(dS<0?" ▾":" ▴"):""));if(flat)th.onclick=()=>{if(sS===k)dS*=-1;else{sS=k;dS=k==="s"?1:-1}render()};return th}));
-  const rows=list.map(x=>{const a=ACT.includes(x.setup);return el("tr",{},[
-    el("td",{class:"sym"},[el("a",{href:tv(x.s),target:"_blank",rel:"noopener"},x.s),flat?el("small",{},x.groups.slice(0,3).join(", ")):null]),
-    el("td",{class:rsc(x.rs)},x.rs),el("td",{},x.score),
-    el("td",{},a||x.setup==="Extended"?el("span",{class:"tag"},x.setup):"–"),
-    el("td",{},n(x.close)),el("td",{},n(x.mcap,0)),el("td",{class:cl(x.d)},sg(x.d)),
-    el("td",{},a?n(x.ref):"–"),el("td",{},a?n(x.stop):"–"),el("td",{},a?n(x.risk,1):"–")])});
+  const head=el("tr",{},[
+    el("th",{class:"fav-col",style:"cursor:default"},"★"),
+    ...cols.map(([k,l])=>{const th=el("th",{},l+(flat&&k===sS?(dS<0?" ▾":" ▴"):""));if(flat)th.onclick=()=>{if(sS===k)dS*=-1;else{sS=k;dS=k==="s"?1:-1}render()};return th})
+  ]);
+  const rows=list.map(x=>{
+    const a=ACT.includes(x.setup);
+    const sym=String(x.s||"").toUpperCase();
+    const isFav=favs.has(sym);
+    const star=el("button",{class:"star-btn"+(isFav?" on":""),title:isFav?"Remove from watchlist":"Add to watchlist"},isFav?"★":"☆");
+    star.onclick=(ev)=>{ev.stopPropagation();toggleFav(sym)};
+    return el("tr",{},[
+      el("td",{class:"fav-col"},star),
+      el("td",{class:"sym"},[el("a",{href:tv(x.s),target:"_blank",rel:"noopener noreferrer"},x.s),flat?el("small",{},(x.groups||[]).slice(0,3).join(", ")):null]),
+      el("td",{class:rsc(x.rs)},x.rs),el("td",{},x.score),
+      el("td",{},a||x.setup==="Extended"?el("span",{class:"tag"},x.setup):"–"),
+      el("td",{},n(x.close)),el("td",{},n(x.mcap,0)),el("td",{class:cl(x.d)},sg(x.d)),
+      el("td",{},a?n(x.ref):"–"),el("td",{},a?n(x.stop):"–"),el("td",{},a?n(x.risk,1):"–")
+    ]);
+  });
   return el("table",{},[el("thead",{},head),el("tbody",{},rows)]);
 }
 
@@ -352,14 +498,14 @@ function topSection(app){
       const tr=el("tr",{class:"grp"},[el("td",{style:"font-weight:600"},[(isOpen?"▾ ":"▸ ")+(i+1)+". "+r.name,el("small",{},(r.parent?r.parent+" · ":"")+r.n+" stocks")]),...cells]);
       tr.onclick=()=>{isOpen?topOpen.delete(key):topOpen.add(key);render()};body.push(tr);
       if(isOpen){
-        const f=S.stocks.filter(x=>inGrp(x,r.name)&&pass(x)).sort((a,b)=>b.rs-a.rs).slice(0,30);
+        const f=S.stocks.filter(x=>inGrp(x,r.name)&&pass(x)).sort((a,b)=>b.rs-a.rs).slice(0,20);
         body.push(el("tr",{},el("td",{class:"inner",colspan:6},f.length?el("div",{class:"wrap"},stockTable(f,false)):el("p",{class:"note",style:"padding:0 12px"},"No stocks match the current RS and setup filters."))));
       }
     });
     const head=el("tr",{},["Group",...cols.map(c=>c[1])].map(x=>el("th",{style:"cursor:default"},x)));
     app.append(panel("Top "+topN+" · "+kind,color,rows.length?el("div",{class:"wrap",style:"margin-top:6px"},el("table",{class:"toptab",style:"min-width:0"},[el("thead",{},head),el("tbody",{},body)])):el("p",{class:"note"},"Not enough data for this view yet.")));
   });
-  app.append(el("p",{class:"note"},"Only groups with at least "+TOP_MIN+" stocks (market cap 500 Cr+) are ranked. RS is the median RS of the group's stocks. 1M to 12M are median returns relative to Nifty 500, in percentage points. The bold column is the one used for ranking. Tap a group to see its top stocks (the RS and setup filters below apply). Research view only, not advice."));
+  app.append(el("p",{class:"note"},"Only groups with at least "+TOP_MIN+" stocks (market cap 500 Cr+) are ranked. Tap a group to see its top 20 stocks."));
 }
 function allRows(){
   const base=D.sectors||[],sm={};
@@ -371,19 +517,27 @@ function allRows(){
 }
 function rotation(app){
   let rows=allRows();
-  app.append(panel("Category","var(--c1)",bar(["All","Sector","Sub-sector","Theme","Industry"],cat,v=>{cat=v;gp="All"})));
+  const gInp=el("input",{placeholder:"Search group (e.g. Pharma, Defence)",value:grpQ});
+  gInp.oninput=()=>{grpQ=gInp.value.trim();rotLim=PAGE_STEP;render()};
+  const clr=grpQ?chip("Clear",false,()=>{grpQ="";rotLim=PAGE_STEP;render()}):null;
+  app.append(panel("Search & Category","var(--c1)",el("div",{},[
+    el("div",{class:"tools"},[gInp,clr]),
+    bar(["All","Sector","Sub-sector","Theme","Industry"],cat,v=>{cat=v;gp="All";rotLim=PAGE_STEP})
+  ])));
   if(cat==="Sub-sector"&&S&&S.groups_summary){
     const ps=[...new Set(S.groups_summary.filter(r=>r.kind==="Sub-sector").map(r=>r.parent))].sort();
     const sel=el("select",{},[el("option",{value:"All"},"All parent sectors"),...ps.map(p=>el("option",{value:p},p))]);
-    sel.value=gp;sel.onchange=()=>{gp=sel.value;render()};app.append(panel("Parent sector","var(--c4)",el("div",{class:"tools"},sel)));
+    sel.value=gp;sel.onchange=()=>{gp=sel.value;rotLim=PAGE_STEP;render()};app.append(panel("Parent sector","var(--c4)",el("div",{class:"tools"},sel)));
   }
-  app.append(panel("State","var(--c4)",bar(["All","LEADING","STRENGTHENING","WEAKENING","WEAKEST"],st,v=>st=v,c=>c==="All"?"All states":c[0]+c.slice(1).toLowerCase())));
-  rows=rows.filter(r=>(cat==="All"||r.category===cat)&&(gp==="All"||r.parent===gp)&&(st==="All"||r.status===st));
+  app.append(panel("State","var(--c4)",bar(["All","LEADING","STRENGTHENING","WEAKENING","WEAKEST"],st,v=>{st=v;rotLim=PAGE_STEP},c=>c==="All"?"All states":c[0]+c.slice(1).toLowerCase())));
+  const gqLow=grpQ.toLowerCase();
+  rows=rows.filter(r=>(cat==="All"||r.category===cat)&&(gp==="All"||r.parent===gp)&&(st==="All"||r.status===st)&&(!gqLow||(r.name||"").toLowerCase().includes(gqLow)||(r.parent||"").toLowerCase().includes(gqLow)));
   rows.sort((a,b)=>{const x=a[sortK],y=b[sortK];return typeof x==="string"?sortDir*x.localeCompare(y):sortDir*((x??-1e9)-(y??-1e9))});
   const cols=[["name","Group"],["d","D %"],["w","W %"],["m","M %"],["q","Q %"],["m_chg","M chg"],["status","State"],["rs","Med RS"],["above50","> EMA50 %"],["setups","Setups"]];
   const head=el("tr",{},cols.map(([k,l])=>{const th=el("th",{},l+(k===sortK?(sortDir<0?" ▾":" ▴"):""));th.onclick=()=>{if(sortK===k)sortDir*=-1;else{sortK=k;sortDir=k==="name"?1:-1}render()};return th}));
   const body=[];
-  rows.forEach(r=>{
+  const shownRows=Math.min(rotLim,rows.length);
+  rows.slice(0,shownRows).forEach(r=>{
     const list=S?S.stocks.filter(x=>inGrp(x,r.name)):[],isOpen=open.has(r.name);
     const tr=el("tr",{class:"grp"},[
       el("td",{},[(isOpen?"▾ ":"▸ ")+r.name,el("small",{},[r.category||"",r.parent?" · "+r.parent:"",r.close!=null?" · "+n(r.close):"",r.stock?" · from stocks":"",S?" · "+list.length+" stocks":""].join(""))]),
@@ -392,35 +546,65 @@ function rotation(app){
       el("td",{class:rsc(r.rs)},n(r.rs,0)),el("td",{},n(r.above50,0)),el("td",{},r.setups??"–")]);
     tr.onclick=()=>{isOpen?open.delete(r.name):open.add(r.name);render()};body.push(tr);
     if(isOpen){
-      const f=list.filter(pass).sort((a,b)=>b.rs-a.rs);
+      const f=list.filter(pass).sort((a,b)=>b.rs-a.rs).slice(0,20);
       body.push(el("tr",{},el("td",{class:"inner",colspan:10},!S?el("p",{class:"note",style:"padding:0 12px"},"stocks.json not found yet."):
         f.length?el("div",{class:"wrap"},stockTable(f,false)):el("p",{class:"note",style:"padding:0 12px"},"No stocks match the current RS and setup filters."))));
     }
   });
   app.append(el("div",{class:"wrap"},el("table",{style:"min-width:860px"},[el("thead",{},head),el("tbody",{},body)])));
-  app.append(el("p",{class:"note"},"Tap a group to open its stocks, tap a stock for its TradingView chart, tap a column heading to sort. Med RS is the median RS of the stocks in the group, > EMA50 % is the share of its stocks above their 50-day EMA, Setups counts stocks with an active setup. M chg is the change in monthly return versus the month before. Rows marked from stocks use the median of the stocks in that group (market cap 500 Cr+) for D, W, M and Q; the others use the index."));
+  app.append(pagerBar(shownRows,rows.length,PAGE_STEP,()=>{rotLim+=PAGE_STEP;render()},()=>{rotLim=PAGE_STEP;render()},"groups"));
+  app.append(el("p",{class:"note"},"Tap a group to open its top 20 stocks, tap a stock for its TradingView chart, tap a column heading to sort."));
   quadSection(app);
 }
 
 function stocks(app){
   if(!S){app.append(el("p",{class:"note"},"stocks.json not found yet. Run the GitHub Actions workflow once."));return}
   const cats={};(S.groups_summary||[]).forEach(r=>cats[r.name]=r.kind);(D.sectors||[]).forEach(r=>cats[r.name]=r.category);
-  const names=[...new Set(S.stocks.flatMap(x=>x.groups))].sort();
+  const names=[...new Set(S.stocks.flatMap(x=>x.groups||[]))].sort();
   const sel=el("select",{},[el("option",{value:"All"},"All groups")]);
   ["Sector","Sub-sector","Theme","Industry"].forEach(c=>{const og=el("optgroup",{label:c});names.filter(g=>cats[g]===c).forEach(g=>og.append(el("option",{value:g},g)));if(og.children.length)sel.append(og)});
   names.filter(g=>!cats[g]).forEach(g=>sel.append(el("option",{value:g},g)));
   sel.value=grp;
-  const inp=el("input",{placeholder:"Search symbol",value:q}),info=el("p",{class:"note"}),box=el("div",{class:"wrap"}),more=el("div",{class:"tools"});
+  const inp=el("input",{placeholder:"Search symbol",value:q}),box=el("div",{class:"wrap"}),pg=el("div",{});
   function draw(){
     const l=S.stocks.filter(x=>pass(x)&&(grp==="All"||inGrp(x,grp)));
     l.sort((a,b)=>{const x=a[sS],y=b[sS];return typeof x==="string"?dS*x.localeCompare(y):dS*((x??-1e9)-(y??-1e9))});
-    info.textContent=Math.min(lim,l.length)+" shown of "+l.length+" matching ("+S.stocks.length+" stocks tracked, market cap "+(S.min_mcap_cr||"")+" Cr and above"+(S.mcap_missing?", "+S.mcap_missing+" skipped: market cap unavailable":"")+")";
-    box.replaceChildren(stockTable(l.slice(0,lim),true));
-    more.replaceChildren(l.length>lim?chip("Show 200 more",false,()=>{lim+=200;draw()}):"");
+    const shown=Math.min(lim,l.length);
+    box.replaceChildren(stockTable(l.slice(0,shown),true));
+    pg.replaceChildren(pagerBar(shown,l.length,PAGE_STEP,()=>{lim+=PAGE_STEP;draw()},()=>{lim=PAGE_STEP;draw()},"stocks",l,"market-stocks.csv"));
   }
-  sel.onchange=()=>{grp=sel.value;lim=200;draw()};inp.oninput=()=>{q=inp.value.trim();lim=200;draw()};
-  app.append(panel("Group and search","var(--c1)",el("div",{class:"tools"},[sel,inp])),info,box,more);draw();
-  app.append(el("p",{class:"note"},"RS is a 1 to 99 rank of 3, 6, 9 and 12 month return versus Nifty 500, within the stocks tracked here. Score is a technical measure (RS, trend, closeness to 52 week high, volume), not a win probability. Ref and Stop are technical levels for research, not orders."));
+  sel.onchange=()=>{grp=sel.value;lim=PAGE_STEP;draw()};inp.oninput=()=>{q=inp.value.trim();lim=PAGE_STEP;draw()};
+  app.append(panel("Group and search","var(--c1)",el("div",{class:"tools"},[sel,inp])),box,pg);draw();
+  app.append(el("p",{class:"note"},"RS is a 1 to 99 rank of 3, 6, 9 and 12 month return versus Nifty 500 ("+S.stocks.length+" stocks, market cap "+(S.min_mcap_cr||"")+" Cr+)."));
+}
+
+function watchlist(app){
+  if(!S){app.append(el("p",{class:"note"},"stocks.json not found yet."));return}
+  const list=S.stocks.filter(x=>favs.has(String(x.s||"").toUpperCase())).filter(pass);
+  list.sort((a,b)=>{const x=a[sS],y=b[sS];return typeof x==="string"?dS*x.localeCompare(y):dS*((x??-1e9)-(y??-1e9))});
+  const tools=el("div",{class:"tools"});
+  if(list.length){
+    const ex=el("button",{class:"chip export-btn"},"⬇ Export Watchlist CSV");
+    ex.onclick=()=>exportCSV(list,"watchlist.csv");
+    tools.append(ex);
+  }
+  if(favs.size){
+    const clr=el("button",{class:"chip"},"Clear all ("+favs.size+")");
+    clr.onclick=()=>{favs.clear();saveFavs();render()};
+    tools.append(clr);
+  }
+  app.append(panel("Watchlist / Favourites ("+favs.size+")","var(--c4)",tools));
+  if(!favs.size){
+    app.append(el("p",{class:"note"},"Kisi bhi stock ke aage ☆ (star) par tap karke yahan save karein. Yeh browser mein safe rehta hai."));
+    return;
+  }
+  if(!list.length){
+    app.append(el("p",{class:"note"},"Current RS/Setup filter mein watchlist ka koi stock match nahi hua."));
+    return;
+  }
+  const shown=Math.min(lim,list.length);
+  app.append(el("div",{class:"wrap"},stockTable(list.slice(0,shown),true)));
+  app.append(pagerBar(shown,list.length,PAGE_STEP,()=>{lim+=PAGE_STEP;render()},()=>{lim=PAGE_STEP;render()},"watchlist stocks",list,"watchlist.csv"));
 }
 
 const QUERIES=[
@@ -430,7 +614,7 @@ function screener(app){
   app.append(el("p",{class:"note"},"These queries run on Screener.in over all listed companies, using its own fundamentals. Log in to Screener (a free account works) and tap Open."));
   QUERIES.forEach(x=>{
     const pre=el("pre",{style:"white-space:pre-wrap;margin:8px 0;font:12px/1.5 ui-monospace,monospace;color:var(--mute)"},x.q);
-    const a=el("a",{class:"chip on",href:"https://www.screener.in/screen/raw/?sort=&order=&source_id=&query="+encodeURIComponent(x.q),target:"_blank",rel:"noopener",style:"text-decoration:none"},"Open in Screener.in");
+    const a=el("a",{class:"chip on",href:"https://www.screener.in/screen/raw/?sort=&order=&source_id=&query="+encodeURIComponent(x.q),target:"_blank",rel:"noopener noreferrer",style:"text-decoration:none"},"Open in Screener.in");
     const c=chip("Copy query",false,()=>{navigator.clipboard&&navigator.clipboard.writeText(x.q);c.textContent="Copied"});
     app.append(el("div",{class:"card",style:"margin-bottom:10px"},[el("b",{},x.name),pre,el("div",{class:"tools"},[a,c])]));
   });
@@ -442,19 +626,21 @@ function render(){
   app.append(hero()||"");const sn=snap();if(sn)app.append(sn);
   const sp=snapPanel();if(sp)app.append(sp);
   const t=el("div",{class:"tabbar",id:"tabs"});
-  [["rot","Groups","--c1"],["stk","Stocks","--c2"],["scr","Screener","--c3"]].forEach(([k,l,c])=>{
-    const b=el("button",{class:k===tab?"on":"",style:"--tc:var("+c+")"},l);b.onclick=()=>{tab=k;q="";render()};t.append(b)});
+  [["rot","Groups","--c1"],["stk","Stocks","--c2"],["fav","Watch ("+favs.size+")","--c4"],["scr","Screener","--c3"]].forEach(([k,l,c])=>{
+    const b=el("button",{class:k===tab?"on":"",style:"--tc:var("+c+")"},l);b.onclick=()=>{tab=k;q="";lim=PAGE_STEP;rotLim=PAGE_STEP;render()};t.append(b)});
   app.append(t);
   if(tab==="scr"){screener(app);return}
   if(tab==="rot")topSection(app);
-  app.append(panel("RS rating","var(--c2)",bar(RSF,minRS,v=>minRS=v,v=>v?"RS "+v+"+":"All RS")),
-    panel("Setup","var(--c3)",bar(SETF,setupF,v=>setupF=v,v=>v==="All"?"All setups":v)));
-  tab==="rot"?rotation(app):stocks(app);
+  app.append(panel("RS rating","var(--c2)",bar(RSF,minRS,v=>{minRS=v;lim=PAGE_STEP;rotLim=PAGE_STEP},v=>v?"RS "+v+"+":"All RS")),
+    panel("Setup","var(--c3)",bar(SETF,setupF,v=>{setupF=v;lim=PAGE_STEP;rotLim=PAGE_STEP},v=>v==="All"?"All setups":v)));
+  if(tab==="rot")rotation(app);
+  else if(tab==="stk")stocks(app);
+  else watchlist(app);
 }
 load();setInterval(load,5*60*1000);
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(err => console.log(err));
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
   });
 }
 </script>
