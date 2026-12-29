@@ -340,6 +340,9 @@ const IX_ALIAS={
   niftysmallcap100:"niftysmallcap100",smallcap100:"niftysmallcap100",
   banknifty:"banknifty",niftybank:"banknifty",
   finnifty:"finnifty",niftyfinservice:"finnifty",niftyfinancialservices:"finnifty",
+  largecap:"nifty100",nifty100:"nifty100",
+  midcap:"niftymidcap150",niftymidcap150:"niftymidcap150",midcap150:"niftymidcap150",
+  smallcap:"niftysmallcap250",niftysmallcap250:"niftysmallcap250",smallcap250:"niftysmallcap250",
   nifty500:"nifty500"
 };
 const canonIx=name=>{const k=String(name||"").toLowerCase().replace(/[^a-z0-9]/g,"");return IX_ALIAS[k]||k};
@@ -355,7 +358,11 @@ function matchIndexStocks(name){
     if(seen.has(sym))return;
     seen.add(sym);out.push(x);
   });
-  return out;
+  if(out.length)return out;
+  const RANK={nifty50:[0,50],niftynext50:[50,100],nifty100:[0,100],niftymidcap100:[100,200],niftymidcap150:[100,250],niftysmallcap100:[250,350],niftysmallcap250:[250,500]};
+  const r=RANK[target];
+  if(!r)return [];
+  return S.stocks.slice().sort((a,b)=>(b.mcap??-1)-(a.mcap??-1)).slice(r[0],r[1]);
 }
 function peOf(o){
   if(!o||typeof o!=="object")return null;
@@ -384,8 +391,8 @@ function ixPanel(){
   const norm=canonIx(ixSel);
   let noteTxt="";
   if(!S)noteTxt="stocks.json not found yet.";
-  else if(!list.length)noteTxt="Is index ("+ixSel+") ka exact tag stocks.json mein nahi mila, isliye koi stock nahi dikhaya gaya. Backend mein index tag check karein.";
-  else noteTxt="Sirf exact index tag wale stocks, RS rating ke hisab se sorted. Chart ke liye stock name par tap karein.";
+  else if(!list.length)noteTxt="Is index ("+ixSel+") ke stocks stocks.json mein nahi mile. Backend mein index tag check karein.";
+  else noteTxt="RS rating ke hisab se sorted. Index tag na mile to market-cap rank se constituents liye gaye hain (Nifty 50 = top 50, Midcap 150 = rank 101-250). Chart ke liye stock name par tap karein.";
   const shown=Math.min(ixLim,list.length);
   const safeName=norm||"index";
   return panel(ixSel+" · stocks ("+list.length+")","var(--c1)",el("div",{},[
@@ -415,8 +422,9 @@ function hero(){
   if(ix.length){
     const g=el("div",{class:"ixgrid"});
     ix.forEach(i=>{
-      const card=el("div",{class:"ix"+(ixSel===i.name?" on":"")},[
-        el("span",{class:"nm"},[i.name,el("span",{style:"color:var(--mute);font-size:10px"},ixSel===i.name?"▴":"▾")]),
+      const ixKey=i.full||i.name;
+      const card=el("div",{class:"ix"+(ixSel===ixKey?" on":"")},[
+        el("span",{class:"nm"},[i.name,el("span",{style:"color:var(--mute);font-size:10px"},ixSel===ixKey?"▴":"▾")]),
         i.close!=null?el("b",{},n(i.close)):el("b",{style:"font-size:13px;color:var(--mute)"},"stocks median"),
         el("span",{class:cl(i.d)},sg(i.d)+"% today"),
         el("span",{style:"color:var(--mute)"},"1M "+sg(i.m)+" · 3M "+sg(i.q)),
@@ -424,7 +432,7 @@ function hero(){
         i.spark&&i.spark.length>2?spark(i.spark,110,26):null,
         el("small",{},i.full||"")
       ]);
-      card.onclick=()=>toggleIx(i.name);
+      card.onclick=()=>toggleIx(ixKey);
       g.append(card);
     });
     box.append(g);
