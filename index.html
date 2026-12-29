@@ -57,12 +57,15 @@ svg{max-width:100%}
 .brand{display:flex;align-items:center;gap:12px;margin-bottom:2px}
 .logo{height:64px;width:auto;flex:none}
 .ixgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
-.ix{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
-.ix .nm{font-size:11px;font-weight:600;display:block}
+.ix{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0;cursor:pointer;transition:outline .1s,background .1s}
+.ix:hover,.ix.on{outline:2px solid var(--c1);background:var(--chip)}
+.ix .nm{font-size:11px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
 .ix b{font-size:17px;display:block;font-weight:600}
 .ix span{font-size:11px;display:block}
 .ix small{display:block;color:var(--mute);font-size:9px;margin-top:2px}
 .ix svg{display:block;margin-top:2px;width:100%;height:auto}
+.hero.clickable{cursor:pointer}
+.hero.clickable:hover,.hero.on{outline:2px solid var(--c1);background:var(--chip)}
 </style>
 </head>
 <body>
@@ -76,7 +79,7 @@ svg{max-width:100%}
 const COL={LEADING:"var(--lead)",STRENGTHENING:"var(--str)",WEAKENING:"var(--weak)",WEAKEST:"var(--worst)"};
 const ACT=["Breakout","Near breakout","Pullback","Early recovery"];
 const RSF=[0,60,70,80,90],SETF=["All",...ACT];
-let D=null,S=null,tab="rot",cat="All",st="All",sortK="rs",sortDir=-1,minRS=0,setupF="All",grp="All",q="",sS="rs",dS=-1,lim=200,gk="All",gp="All",gS="rs",gD=-1,qk="Sector",qp="All",qz="All",qt=0,qg=null,snapSel=null,topBy="rs",topN=3;
+let D=null,S=null,tab="rot",cat="All",st="All",sortK="rs",sortDir=-1,minRS=0,setupF="All",grp="All",q="",sS="rs",dS=-1,lim=200,gk="All",gp="All",gS="rs",gD=-1,qk="Sector",qp="All",qz="All",qt=0,qg=null,snapSel=null,ixSel=null,ixLim=100,topBy="rs",topN=3;
 const open=new Set(),gopen=new Set(),sopen=new Set(),topOpen=new Set(),NS="http://www.w3.org/2000/svg";
 const el=(t,a={},c=[])=>{const e=document.createElement(t);for(const k in a)k==="class"?e.className=a[k]:e.setAttribute(k,a[k]);[].concat(c).forEach(x=>{if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)))});return e};
 const sv=(t,a={},c=[])=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);[].concat(c).forEach(x=>{if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)))});return e};
@@ -105,30 +108,86 @@ function spark(v,w=160,h=48){
   const p=v.map((x,i)=>(i/(v.length-1)*w).toFixed(1)+","+(h-4-(x-mn)/(mx-mn||1)*(h-8)).toFixed(1)).join(" ");
   return sv("svg",{viewBox:`0 0 ${w} ${h}`,width:w,height:h},sv("polyline",{points:p,fill:"none",stroke:v[v.length-1]>=v[0]?"var(--lead)":"var(--worst)","stroke-width":"2","stroke-linejoin":"round"}));
 }
+
+function matchIndexStocks(name){
+  if(!S||!S.stocks)return [];
+  const norm=String(name||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+  if(norm==="nifty500")return S.stocks.slice();
+  return S.stocks.filter(x=>{
+    if(x.groups&&x.groups.some(g=>String(g).toLowerCase().replace(/[^a-z0-9]/g,"")===norm))return true;
+    if(norm==="largecap"&&x.mcap>=100000)return true;
+    if(norm==="midcap"&&x.mcap>=25000&&x.mcap<100000)return true;
+    if(norm==="smallcap"&&x.mcap>0&&x.mcap<25000)return true;
+    return false;
+  });
+}
+
+function toggleIx(name){
+  ixSel=ixSel===name?null:name;
+  ixLim=100;
+  snapSel=null;
+  render();
+}
+
+function ixPanel(){
+  if(!ixSel)return null;
+  const list=matchIndexStocks(ixSel).sort((a,b)=>b.rs-a.rs);
+  const norm=String(ixSel).toLowerCase().replace(/[^a-z0-9]/g,"");
+  const isCapFallback=!S||!S.stocks.some(x=>x.groups&&x.groups.some(g=>String(g).toLowerCase().replace(/[^a-z0-9]/g,"")===norm));
+  let noteTxt="";
+  if(!S)noteTxt="stocks.json not found yet.";
+  else if(!list.length)noteTxt="Is index ("+ixSel+") ke stocks ka tag abhi stocks.json mein nahi mila. update_stocks.py mein groups list mein '"+ixSel+"' add karein.";
+  else if(isCapFallback&&["largecap","midcap","smallcap"].includes(norm))noteTxt="Market cap ke hisab se dikhaya ja raha hai ("+list.length+" stocks, RS sorted).";
+  else noteTxt=list.length+" stocks found (RS sorted). Tap any stock for TradingView chart.";
+  const tools=el("div",{class:"tools"});
+  if(list.length>ixLim)tools.append(chip("Show 100 more ("+(list.length-ixLim)+" left)",false,()=>{ixLim+=100;render()}));
+  tools.append(chip("Close",false,()=>{ixSel=null;render()}));
+  return panel(ixSel+" · stocks ("+list.length+")","var(--c1)",el("div",{},[
+    el("p",{class:"note"},noteTxt),
+    list.length?el("div",{class:"wrap",style:"margin-top:6px"},stockTable(list.slice(0,ixLim),false)):null,
+    tools
+  ]));
+}
+
 function hero(){
   const b=D.benchmark;if(!b)return null;
+  const bName=b.name||"Benchmark";
   const box=el("div",{});
-  box.append(el("div",{class:"card hero"},[el("div",{},[el("span",{},(b.name||"Benchmark")+" · last close"),el("b",{},n(b.close)),
-    el("span",{class:cl(b.d)},sg(b.d)+"% today")]),b.sparkline&&b.sparkline.length>2?spark(b.sparkline):null]));
+  const hCard=el("div",{class:"card hero clickable"+(ixSel===bName?" on":"")},[
+    el("div",{},[
+      el("span",{},bName+" · last close "+(ixSel===bName?"▴":"▾")),
+      el("b",{},n(b.close)),
+      el("span",{class:cl(b.d)},sg(b.d)+"% today")
+    ]),
+    b.sparkline&&b.sparkline.length>2?spark(b.sparkline):null
+  ]);
+  hCard.onclick=()=>toggleIx(bName);
+  box.append(hCard);
   const ix=(S&&S.indices)||[];
   if(ix.length){
     const g=el("div",{class:"ixgrid"});
-    ix.forEach(i=>g.append(el("div",{class:"ix"},[
-      el("span",{class:"nm"},i.name),
-      i.close!=null?el("b",{},n(i.close)):el("b",{style:"font-size:13px;color:var(--mute)"},"stocks median"),
-      el("span",{class:cl(i.d)},sg(i.d)+"% today"),
-      el("span",{style:"color:var(--mute)"},"1M "+sg(i.m)+" · 3M "+sg(i.q)),
-      i.spark&&i.spark.length>2?spark(i.spark,110,26):null,
-      el("small",{},i.full||"")])));
+    ix.forEach(i=>{
+      const card=el("div",{class:"ix"+(ixSel===i.name?" on":"")},[
+        el("span",{class:"nm"},[i.name,el("span",{style:"color:var(--mute);font-size:10px"},ixSel===i.name?"▴":"▾")]),
+        i.close!=null?el("b",{},n(i.close)):el("b",{style:"font-size:13px;color:var(--mute)"},"stocks median"),
+        el("span",{class:cl(i.d)},sg(i.d)+"% today"),
+        el("span",{style:"color:var(--mute)"},"1M "+sg(i.m)+" · 3M "+sg(i.q)),
+        i.spark&&i.spark.length>2?spark(i.spark,110,26):null,
+        el("small",{},i.full||"")
+      ]);
+      card.onclick=()=>toggleIx(i.name);
+      g.append(card);
+    });
     box.append(g);
   }
+  const ip=ixPanel();if(ip)box.append(ip);
   return box;
 }
 function snap(){
   const s=D.snapshot;if(!s)return null;const g=el("div",{class:"snap"});
   ["LEADING","STRENGTHENING","WEAKENING","WEAKEST"].forEach(k=>{
     const b=el("button",{class:snapSel===k?"on":"",style:"border-top-color:"+COL[k]+";--ac:"+COL[k]},[el("b",{},s[k]??0),el("span",{},k[0]+k.slice(1).toLowerCase()+(snapSel===k?" ▴":" ▾"))]);
-    b.onclick=()=>{snapSel=snapSel===k?null:k;render()};g.append(b)});
+    b.onclick=()=>{snapSel=snapSel===k?null:k;ixSel=null;render()};g.append(b)});
   return g;
 }
 function snapPanel(){
