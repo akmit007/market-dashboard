@@ -91,7 +91,8 @@ svg{max-width:100%}
 .ixgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
 .ix{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0;cursor:pointer;box-shadow:var(--shadow);transition:outline .1s,background .1s,transform .12s}
 .ix:active{transform:scale(.98)}
-.ix:hover,.ix.on{outline:2px solid var(--c1);background:var(--chip)}
+.ix.on{outline:2px solid var(--c1);background:var(--chip)}
+@media(hover:hover){.ix:hover{outline:2px solid var(--c1)}}
 .ix .nm{font-size:11px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
 .ix b{font-size:17px;display:block;font-weight:700}
 .ix span{font-size:11px;display:block}
@@ -100,7 +101,8 @@ svg{max-width:100%}
 .pe.lo{color:var(--lead)}.pe.mid2{color:var(--weak)}.pe.hi{color:var(--worst)}
 .ix svg{display:block;margin-top:2px;width:100%;height:auto}
 .hero.clickable{cursor:pointer;transition:outline .1s,background .1s}
-.hero.clickable:hover,.hero.on{outline:2px solid var(--c1);background:var(--chip)}
+.hero.on{outline:2px solid var(--c1);background:var(--chip)}
+@media(hover:hover){.hero.clickable:hover{outline:2px solid var(--c1)}}
 .pager{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:10px 0}
 .btt{position:fixed;right:14px;bottom:16px;z-index:20;background:var(--str);color:#fff;border:0;border-radius:24px;padding:8px 14px;font:600 12px "IBM Plex Sans",sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.22);cursor:pointer;display:none}
 .btt.show{display:inline-flex;align-items:center;gap:4px}
@@ -111,7 +113,7 @@ svg{max-width:100%}
   <div class="brand">
     <div class="brand-left">
       <img class="logo" id="logoImg" src="logo.png" alt="Amit">
-      <div><h1>Market Command Centre</h1><div class="sub">Created by Amit</div></div>
+      <div><h1>Market Command Centre</h1><div class="sub">Created by Amit · v6</div></div>
     </div>
     <button class="chip" id="refBtn" title="Refresh data">↻ Refresh</button>
   </div>
@@ -777,8 +779,13 @@ load();
 setInterval(()=>{if(!document.hidden)load()},5*60*1000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
 if ("serviceWorker" in navigator) {
+  let swReloaded=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{
+    if(swReloaded||sessionStorage.getItem("mcc_sw_reloaded"))return;
+    swReloaded=true;sessionStorage.setItem("mcc_sw_reloaded","1");location.reload();
+  });
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=4.5").catch(() => {});
+    navigator.serviceWorker.register("./sw.js?v=6").then(r=>r.update()).catch(() => {});
   });
 }
 </script>
