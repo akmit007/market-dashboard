@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="X-Content-Type-Options" content="nosniff">
 <meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
 <title>Market Command Centre</title>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#1b4f9c">
@@ -57,7 +58,6 @@ table{border-collapse:collapse;width:100%;min-width:760px}
 th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
 thead th{position:sticky;top:0;background:var(--card);z-index:2;font-weight:600;color:var(--mute);font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;cursor:pointer;user-select:none}
 th:first-child,td:first-child{text-align:left}
-.sym-row{display:inline-flex;align-items:center;gap:4px}
 .sym-row{display:flex;align-items:center;gap:6px}
 tr:last-child td{border-bottom:0}
 tbody tr:hover td{background:rgba(37,99,235,.04)}
@@ -96,25 +96,21 @@ svg{max-width:100%}
 .ix b{font-size:17px;display:block;font-weight:700}
 .ix span{font-size:11px;display:block}
 .ix small{display:block;color:var(--mute);font-size:9px;margin-top:2px}
+.pe{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:600;margin-top:3px;background:var(--chip);color:var(--mute)}
+.pe.lo{color:var(--lead)}.pe.mid2{color:var(--weak)}.pe.hi{color:var(--worst)}
 .ix svg{display:block;margin-top:2px;width:100%;height:auto}
 .hero.clickable{cursor:pointer;transition:outline .1s,background .1s}
 .hero.clickable:hover,.hero.on{outline:2px solid var(--c1);background:var(--chip)}
 .pager{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:10px 0}
 .btt{position:fixed;right:14px;bottom:16px;z-index:20;background:var(--str);color:#fff;border:0;border-radius:24px;padding:8px 14px;font:600 12px "IBM Plex Sans",sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.22);cursor:pointer;display:none}
 .btt.show{display:inline-flex;align-items:center;gap:4px}
-
-.pe-badge{display:inline-block;margin-top:4px;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;border:1px solid var(--line);background:var(--chip)}
-.pe-red{color:var(--worst);border-color:color-mix(in srgb,var(--worst) 45%,var(--line));font-weight:700}
-.pe-yellow{color:var(--weak);border-color:color-mix(in srgb,var(--weak) 45%,var(--line));font-weight:700}
-.pe-green{color:var(--lead);border-color:color-mix(in srgb,var(--lead) 45%,var(--line));font-weight:700}
-
 </style>
 </head>
 <body>
 <main>
   <div class="brand">
     <div class="brand-left">
-      <img class="logo" src="logo.png" alt="Amit" onerror="this.style.display='none'">
+      <img class="logo" id="logoImg" src="logo.png" alt="Amit">
       <div><h1>Market Command Centre</h1><div class="sub">Created by Amit</div></div>
     </div>
     <button class="chip" id="refBtn" title="Refresh data">↻ Refresh</button>
@@ -135,18 +131,19 @@ let D=null,S=null,tab="rot",cat="All",st="All",sortK="rs",sortDir=-1,minRS=0,set
 const open=new Set(),gopen=new Set(),sopen=new Set(),topOpen=new Set(),NS="http://www.w3.org/2000/svg";
 let favs=new Set(loadFavs());
 
+const cleanSym=x=>{const s=String(x||"").trim().toUpperCase();return /^[A-Z0-9&.\-]{1,20}$/.test(s)?s:""};
+const cleanSymList=arr=>[...new Set((Array.isArray(arr)?arr:[]).map(cleanSym).filter(Boolean))].slice(0,500);
 function loadFavs(){
   try{
     const raw=localStorage.getItem(FAV_KEY);
-    const arr=raw?JSON.parse(raw):[];
-    return Array.isArray(arr)?arr.map(x=>String(x).toUpperCase()):[];
+    return cleanSymList(raw?JSON.parse(raw):[]);
   }catch(e){return []}
 }
 function saveFavs(){
   try{localStorage.setItem(FAV_KEY,JSON.stringify([...favs]))}catch(e){}
 }
 function toggleFav(sym){
-  const k=String(sym||"").toUpperCase();
+  const k=cleanSym(sym);
   if(!k)return;
   if(favs.has(k))favs.delete(k);else favs.add(k);
   saveFavs();
@@ -164,13 +161,74 @@ function getStockSym(x){
   return String((x&&(x.s||x.symbol||x.ticker||x.name))||"").trim().toUpperCase();
 }
 
-const el=(t,a={},c=[])=>{const e=document.createElement(t);for(const k in a)k==="class"?e.className=a[k]:e.setAttribute(k,a[k]);[].concat(c).forEach(x=>{if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)))});return e};
-const sv=(t,a={},c=[])=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);[].concat(c).forEach(x=>{if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)))});return e};
+const EL_ATTRS=new Set(["class","style","id","title","href","target","rel","value","placeholder","autocomplete","colspan","label","type","accept","aria-label","aria-sort","role","tabindex"]);
+const el=(t,a={},c=[])=>{const e=document.createElement(t);for(const k in a){if(!EL_ATTRS.has(k))continue;if(k==="href"&&!/^https:\/\//i.test(String(a[k])))continue;if(k==="class")e.className=a[k];else e.setAttribute(k,a[k])}[].concat(c).forEach(x=>{if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)))});return e};
+const sv=(t,a={},c=[])=>{const e=document.createElementNS(NS,t);for(const k in a){if(/^on/i.test(k)||k==="href")continue;e.setAttribute(k,a[k])}[].concat(c).forEach(x=>{if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)))});return e};
 const n=(v,d=2)=>v==null||isNaN(v)?"–":Number(v).toLocaleString("en-IN",{minimumFractionDigits:d,maximumFractionDigits:d});
 const sg=v=>v==null||isNaN(v)?"–":(v>0?"+":"")+n(v);
 const cl=v=>v>0?"pos":v<0?"neg":"";
 const rsc=v=>v>=80?"pos":v>=60?"mid":"";
 const tv=s=>"https://www.tradingview.com/chart/?symbol="+encodeURIComponent("NSE:"+String(s||"").replace(/[&-]/g,"_"));
+
+
+const numOrNull=v=>{const x=Number(v);return v==null||v===""||!isFinite(x)?null:x};
+function validateIndexData(d){
+  if(!d||typeof d!=="object"||Array.isArray(d))return null;
+  d.sectors=Array.isArray(d.sectors)?d.sectors.filter(x=>x&&typeof x==="object"):[];
+  d.snapshot=Array.isArray(d.snapshot)?d.snapshot.filter(x=>x&&typeof x==="object"):[];
+  return d;
+}
+function validateStocksData(s){
+  if(!s||typeof s!=="object"||!Array.isArray(s.stocks))return null;
+  s.stocks=s.stocks.filter(x=>x&&typeof x==="object"&&cleanSym(getStockSym(x))).map(x=>{
+    ["rs","score","close","mcap","d","ref","stop","risk"].forEach(k=>{if(k in x)x[k]=numOrNull(x[k])});
+    return x;
+  });
+  s.groups_summary=Array.isArray(s.groups_summary)?s.groups_summary.filter(x=>x&&typeof x==="object"):[];
+  s.indices=Array.isArray(s.indices)?s.indices.filter(x=>x&&typeof x==="object"):[];
+  return s;
+}
+function downloadFile(content,filename,type){
+  const url=URL.createObjectURL(new Blob([content],{type:type||"text/plain;charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download=filename;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function exportWatchlistBackup(){
+  downloadFile(JSON.stringify({app:"Market Command Centre",version:1,exported_at:new Date().toISOString(),symbols:[...favs]},null,2),"watchlist-backup.json","application/json");
+}
+async function importWatchlistBackup(file){
+  if(!file)return;
+  if(file.size>1024*1024){alert("File bahut badi hai (1 MB se zyada).");return}
+  try{
+    const text=await file.text();let list=[];
+    try{const j=JSON.parse(text);list=Array.isArray(j)?j:(j.symbols||j.watchlist||[])}
+    catch(e){list=text.split(/[\n,;]+/).map(x=>x.split(",")[0])}
+    const clean=cleanSymList(list);
+    if(!clean.length){alert("File mein koi valid symbol nahi mila.");return}
+    const before=favs.size;
+    clean.forEach(s=>favs.add(s));
+    favs=new Set([...favs].slice(0,500));saveFavs();render();
+    alert(clean.length+" symbols mile, "+(favs.size-before)+" naye add hue. Total watchlist: "+favs.size);
+  }catch(e){alert("Import fail ho gaya. Sahi backup file chunein.")}
+}
+function watchlistBackupTools(){
+  const out=[];
+  if(favs.size){const b=el("button",{class:"chip export-btn"},"⬇ Backup JSON");b.onclick=exportWatchlistBackup;out.push(b)}
+  const inp=el("input",{type:"file",accept:".json,.txt,.csv,application/json,text/plain",style:"display:none"});
+  inp.onchange=()=>{importWatchlistBackup(inp.files&&inp.files[0]);inp.value=""};
+  const b2=el("button",{class:"chip"},"⬆ Import backup");b2.onclick=()=>inp.click();
+  out.push(b2,inp);return out;
+}
+async function copyText(text,btn){
+  try{await navigator.clipboard.writeText(text);if(btn)btn.textContent="Copied"}
+  catch(e){
+    const ta=document.createElement("textarea");ta.value=text;ta.style.position="fixed";ta.style.opacity="0";
+    document.body.appendChild(ta);ta.select();
+    let ok=false;try{ok=document.execCommand("copy")}catch(_){}
+    ta.remove();if(btn)btn.textContent=ok?"Copied":"Copy fail, manually copy karein";
+  }
+}
 
 function updateOnlineBanner(){
   const b=document.getElementById("offBanner");
@@ -179,12 +237,14 @@ function updateOnlineBanner(){
 window.addEventListener("online",()=>{updateOnlineBanner();load()});
 window.addEventListener("offline",updateOnlineBanner);
 updateOnlineBanner();
+(()=>{const im=document.getElementById("logoImg");if(!im)return;const hide=()=>{im.style.display="none"};im.addEventListener("error",hide);if(im.complete&&!im.naturalWidth)hide()})();
 
 function exportCSV(list,filename){
   if(!list||!list.length)return;
   const headers=["Symbol","RS","Score","Setup","Close","MCap_Cr","Day_Pct","Ref","Stop","Risk_Pct","Watchlist","Groups"];
   const esc=v=>{
-    const s=v==null?"":String(v);
+    let s=v==null?"":String(v);
+    if(/^[=+\-@\t\r]/.test(s))s="'"+s;
     return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
   };
   const lines=[headers.map(esc).join(",")];
@@ -228,25 +288,33 @@ function pagerBar(shown,total,step,onMore,onReset,label,exportList,exportName){
   return wrap;
 }
 
+let loadSeq=0,loadAbort=null;
 async function load(){
-  const u=document.getElementById("upd");
-  const rb=document.getElementById("refBtn");
+  const u=document.getElementById("upd"),rb=document.getElementById("refBtn");
+  const seq=++loadSeq;
+  if(loadAbort)loadAbort.abort();
+  loadAbort=new AbortController();
+  const ctrl=loadAbort,timer=setTimeout(()=>ctrl.abort(),10000);
   if(rb)rb.textContent="…";
   updateOnlineBanner();
   try{
-    const j=async url=>{try{const r=await fetch(url+"?t="+Date.now(),{cache:"no-store"});return r.ok?await r.json():null}catch(e){return null}};
-    [D,S]=await Promise.all([j("data.json"),j("stocks.json")]);
+    const j=async url=>{try{const r=await fetch(url,{signal:ctrl.signal});return r.ok?await r.json():null}catch(e){return null}};
+    const [nd,ns]=await Promise.all([j("data.json"),j("stocks.json")]);
+    if(seq!==loadSeq)return;
+    const vd=validateIndexData(nd),vs=validateStocksData(ns);
+    if(vd)D=vd;
+    if(vs)S=vs;
     if(!D){u.textContent="Could not load data.json. Offline cache ya repo check karein.";return}
     let msg="Index data: "+(D.last_updated||"unknown")+(S?" · Stocks: "+S.last_updated:"");
-    const t=Date.parse(String(D.last_updated||"").replace(/\s*IST\s*$/,"")+" +05:30");
-    if(!isNaN(t)&&Date.now()-t>4*864e5)msg+=" · data is more than 4 days old, check GitHub Actions";
+    const ts=Date.parse(String(D.last_updated||"").replace(/\s*IST\s*$/,"")+" +05:30");
+    if(!isNaN(ts)&&Date.now()-ts>4*864e5)msg+=" · data is more than 4 days old, check GitHub Actions";
+    if(!vd)msg+=" · refresh fail, purana data dikh raha hai";
     u.textContent=msg;render();
   }catch(err){
-    u.textContent="Error loading dashboard data. Please refresh.";
-  }finally{
-    if(rb)rb.textContent="↻ Refresh";
-  }
+    if(seq===loadSeq&&!D)u.textContent="Error loading dashboard data. Please refresh.";
+  }finally{clearTimeout(timer);if(seq===loadSeq&&rb)rb.textContent="↻ Refresh"}
 }
+
 
 document.getElementById("refBtn").onclick=()=>load();
 const btt=document.getElementById("btt");
@@ -256,45 +324,50 @@ btt.onclick=()=>window.scrollTo({top:0,behavior:"smooth"});
 function chip(l,on,f){const b=el("button",{class:"chip"+(on?" on":"")},l);b.onclick=f;return b}
 function bar(items,cur,set,fmt){const d=el("div",{class:"tools"});items.forEach(i=>d.append(chip(fmt?fmt(i):i,i===cur,()=>{set(i);render()})));return d}
 
+const debounce=(fn,ms=180)=>{let h;return(...a)=>{clearTimeout(h);h=setTimeout(()=>fn(...a),ms)}};
 function spark(v,w=160,h=48){
+  v=(Array.isArray(v)?v:[]).map(Number).filter(x=>isFinite(x));
+  if(v.length<2)return sv("svg",{viewBox:`0 0 ${w} ${h}`,width:w,height:h});
   const mn=Math.min(...v),mx=Math.max(...v);
   const p=v.map((x,i)=>(i/(v.length-1)*w).toFixed(1)+","+(h-4-(x-mn)/(mx-mn||1)*(h-8)).toFixed(1)).join(" ");
   return sv("svg",{viewBox:`0 0 ${w} ${h}`,width:w,height:h},sv("polyline",{points:p,fill:"none",stroke:v[v.length-1]>=v[0]?"var(--lead)":"var(--worst)","stroke-width":"2","stroke-linejoin":"round"}));
 }
 
+const IX_ALIAS={
+  nifty50:"nifty50",nse50:"nifty50",cnx50:"nifty50",nifty:"nifty50",
+  niftynext50:"niftynext50",next50:"niftynext50",juniornifty:"niftynext50",
+  niftymidcap100:"niftymidcap100",midcap100:"niftymidcap100",
+  niftysmallcap100:"niftysmallcap100",smallcap100:"niftysmallcap100",
+  banknifty:"banknifty",niftybank:"banknifty",
+  finnifty:"finnifty",niftyfinservice:"finnifty",niftyfinancialservices:"finnifty",
+  nifty500:"nifty500"
+};
+const canonIx=name=>{const k=String(name||"").toLowerCase().replace(/[^a-z0-9]/g,"");return IX_ALIAS[k]||k};
 function matchIndexStocks(name){
   if(!S||!Array.isArray(S.stocks))return [];
-  const raw=String(name||"").toLowerCase().trim();
-  const norm=raw.replace(/[^a-z0-9]/g,"");
-  if(norm==="nifty500"||raw.includes("nifty 500"))return S.stocks.slice();
-  const aliases={
-    nifty50:["nifty50","nse50","cnx50","nifty","benchmark"],
-    niftynext50:["niftynext50","next50","juniornifty"],
-    niftymidcap100:["niftymidcap100","midcap100","niftymidcap","midcap"],
-    niftysmallcap100:["niftysmallcap100","smallcap100","niftysmallcap","smallcap"],
-    banknifty:["banknifty","niftybank"],
-    finnifty:["finnifty","niftyfinservice"]
-  };
-  const keys=new Set([norm]);
-  for(const k in aliases){
-    if(aliases[k].includes(norm)||raw.includes(k.replace(/([a-z]+)([0-9]+)/,"$1 $2"))){
-      aliases[k].forEach(a=>keys.add(a));
-    }
-  }
-  const matched=S.stocks.filter(x=>{
-    const gs=getStockGroups(x);
-    if(gs.some(g=>{
-      const gn=String(g).toLowerCase().replace(/[^a-z0-9]/g,"");
-      return keys.has(gn)||[...keys].some(k=>k.length>=5&&(gn.includes(k)||k.includes(gn)));
-    }))return true;
-    const ixArr=Array.isArray(x.indices)?x.indices:(Array.isArray(x.index)?x.index:[]);
-    if(ixArr.some(g=>keys.has(String(g).toLowerCase().replace(/[^a-z0-9]/g,""))))return true;
-    if((norm==="largecap"||keys.has("nifty50"))&&x.mcap>=100000)return true;
-    if(norm==="midcap"&&x.mcap>=25000&&x.mcap<100000)return true;
-    if(norm==="smallcap"&&x.mcap>0&&x.mcap<25000)return true;
-    return false;
+  const target=canonIx(name);
+  if(target==="nifty500")return S.stocks.slice();
+  const seen=new Set(),out=[];
+  S.stocks.forEach(x=>{
+    const tags=[...getStockGroups(x),...(Array.isArray(x.indices)?x.indices:(Array.isArray(x.index)?x.index:[]))];
+    if(!tags.some(g=>canonIx(g)===target))return;
+    const sym=getStockSym(x);
+    if(seen.has(sym))return;
+    seen.add(sym);out.push(x);
   });
-  return matched;
+  return out;
+}
+function peOf(o){
+  if(!o||typeof o!=="object")return null;
+  const v=o.pe??o.pe_ratio??o.PE??o.p_e??o.trailing_pe??(o.valuation&&o.valuation.pe);
+  const x=Number(v);
+  return v==null||v===""||!isFinite(x)||x<=0?null:x;
+}
+function peBadge(o){
+  const pe=peOf(o);
+  if(pe==null)return el("span",{class:"pe",title:"PE data backend se nahi aa raha"},"PE –");
+  const cls=pe<20?"pe lo":pe<=30?"pe mid2":"pe hi";
+  return el("span",{class:cls,title:"PE ratio: 20 se niche green, 20-30 yellow, 30 se upar red"},"PE "+n(pe,1));
 }
 
 function toggleIx(name){
@@ -308,13 +381,11 @@ function ixPanel(){
   if(!ixSel)return null;
   const rawList=matchIndexStocks(ixSel);
   const list=rawList.slice().sort((a,b)=>(b.rs??-1)-(a.rs??-1));
-  const norm=String(ixSel).toLowerCase().replace(/[^a-z0-9]/g,"");
-  const hasTag=!!(S&&Array.isArray(S.stocks)&&S.stocks.some(x=>getStockGroups(x).some(g=>String(g).toLowerCase().replace(/[^a-z0-9]/g,"")===norm)));
+  const norm=canonIx(ixSel);
   let noteTxt="";
   if(!S)noteTxt="stocks.json not found yet.";
-  else if(!list.length)noteTxt="Is index ("+ixSel+") ke stocks ka tag abhi stocks.json mein nahi mila.";
-  else if(!hasTag&&["nifty50","largecap","midcap","smallcap"].includes(norm))noteTxt="stocks.json mein index tag nahi mila, isliye Market Cap ke hisab se top stocks dikhaye ja rahe hain (RS sorted).";
-  else noteTxt="RS rating ke hisab se sorted. Chart ke liye stock name par tap karein.";
+  else if(!list.length)noteTxt="Is index ("+ixSel+") ka exact tag stocks.json mein nahi mila, isliye koi stock nahi dikhaya gaya. Backend mein index tag check karein.";
+  else noteTxt="Sirf exact index tag wale stocks, RS rating ke hisab se sorted. Chart ke liye stock name par tap karein.";
   const shown=Math.min(ixLim,list.length);
   const safeName=norm||"index";
   return panel(ixSel+" · stocks ("+list.length+")","var(--c1)",el("div",{},[
@@ -325,38 +396,6 @@ function ixPanel(){
   ]));
 }
 
-
-const PE_BOX_KEYS=["nifty500","nifty50","largecap","midcap","smallcap"];
-function peClass(v){
-  const pe=Number(v);
-  if(v==null||v===""||!isFinite(pe))return "";
-  if(pe>30)return "pe-red";
-  if(pe>=20)return "pe-yellow";
-  return "pe-green";
-}
-function normCapKey(item){
-  const raw=(item&& (item.key||item.id||item.code||item.name||item.full||"")).toString().toLowerCase().replace(/[^a-z0-9]/g,"");
-  if(raw==="nifty500"||raw.includes("nifty500")||raw.includes("nifty500"))return "nifty500";
-  if(raw==="nifty50"||raw==="cnx50"||raw.includes("nifty50"))return "nifty50";
-  if(raw.includes("largecap")||raw.includes("large"))return "largecap";
-  if(raw.includes("midcap")||raw.includes("mid"))return "midcap";
-  if(raw.includes("smallcap")||raw.includes("small"))return "smallcap";
-  return "";
-}
-function getBoxPE(key,item){
-  const dPe=(D&&(D.pe||D.index_pe||D.indexPE))||{};
-  const raw=(dPe&&dPe[key]!=null)?dPe[key]:(item&&(item.pe!=null?item.pe:(item.PE!=null?item.PE:null)));
-  if(raw==null||raw==="")return null;
-  const val=Number(raw);
-  return isFinite(val)?val:null;
-}
-function peBadgeEl(key,item){
-  if(!PE_BOX_KEYS.includes(key))return null;
-  const pe=getBoxPE(key,item);
-  const cls=peClass(pe);
-  return el("span",{class:"pe-badge "+(cls||"")},pe==null?"PE: –":"PE: "+n(pe,1));
-}
-
 function hero(){
   const b=D.benchmark;if(!b)return null;
   const bName=b.name||"Benchmark";
@@ -365,7 +404,8 @@ function hero(){
     el("div",{},[
       el("span",{},bName+" · last close "+(ixSel===bName?"▴":"▾")),
       el("b",{},n(b.close)),
-      el("span",{class:cl(b.d)},sg(b.d)+"% today")
+      el("span",{class:cl(b.d)},sg(b.d)+"% today"),
+      peBadge(b)
     ]),
     b.sparkline&&b.sparkline.length>2?spark(b.sparkline):null
   ]);
@@ -375,14 +415,12 @@ function hero(){
   if(ix.length){
     const g=el("div",{class:"ixgrid"});
     ix.forEach(i=>{
-      const capKey=normCapKey(i);
-      const peNode=peBadgeEl(capKey,i);
       const card=el("div",{class:"ix"+(ixSel===i.name?" on":"")},[
         el("span",{class:"nm"},[i.name,el("span",{style:"color:var(--mute);font-size:10px"},ixSel===i.name?"▴":"▾")]),
         i.close!=null?el("b",{},n(i.close)):el("b",{style:"font-size:13px;color:var(--mute)"},"stocks median"),
         el("span",{class:cl(i.d)},sg(i.d)+"% today"),
         el("span",{style:"color:var(--mute)"},"1M "+sg(i.m)+" · 3M "+sg(i.q)),
-        peNode,
+        peBadge(i),
         i.spark&&i.spark.length>2?spark(i.spark,110,26):null,
         el("small",{},i.full||"")
       ]);
@@ -594,8 +632,8 @@ function allRows(){
 }
 function rotation(app){
   let rows=allRows();
-  const gInp=el("input",{placeholder:"Search group (e.g. Pharma, Defence)",value:grpQ});
-  gInp.oninput=()=>{grpQ=gInp.value.trim();rotLim=PAGE_STEP;render()};
+  const gInp=el("input",{id:"gSearch",placeholder:"Search group (e.g. Pharma, Defence)",value:grpQ,autocomplete:"off"});
+  gInp.oninput=debounce(()=>{grpQ=gInp.value.trim();rotLim=PAGE_STEP;const y=window.scrollY;render();const n=document.getElementById("gSearch");if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}window.scrollTo(0,y)});
   const clr=grpQ?chip("Clear",false,()=>{grpQ="";rotLim=PAGE_STEP;render()}):null;
   app.append(panel("Search & Category","var(--c1)",el("div",{},[
     el("div",{class:"tools"},[gInp,clr]),
@@ -650,7 +688,7 @@ function stocks(app){
     box.replaceChildren(stockTable(l.slice(0,shown),true));
     pg.replaceChildren(pagerBar(shown,l.length,PAGE_STEP,()=>{lim+=PAGE_STEP;draw()},()=>{lim=PAGE_STEP;draw()},"stocks",l,"market-stocks.csv"));
   }
-  sel.onchange=()=>{grp=sel.value;lim=PAGE_STEP;draw()};inp.oninput=()=>{q=inp.value.trim();lim=PAGE_STEP;draw()};
+  sel.onchange=()=>{grp=sel.value;lim=PAGE_STEP;draw()};inp.oninput=debounce(()=>{q=inp.value.trim();lim=PAGE_STEP;draw()});
   app.append(panel("Group and search","var(--c1)",el("div",{class:"tools"},[sel,inp])),box,pg);draw();
   app.append(el("p",{class:"note"},"RS is a 1 to 99 rank of 3, 6, 9 and 12 month return versus Nifty 500 ("+S.stocks.length+" stocks, market cap "+(S.min_mcap_cr||"")+" Cr+)."));
 }
@@ -660,8 +698,9 @@ function watchlist(app){
   const favArr=[...favs];
   if(!S){
     const rawList=favArr.map(sym=>({s:sym,rs:"–",score:"–",setup:"–",close:null,mcap:null,d:null,groups:[],_missing:true}));
-    const clr=favArr.length?chip("Clear all ("+favArr.length+")",false,()=>{favs.clear();saveFavs();render()}):null;
+    const clr=favArr.length?chip("Clear all ("+favArr.length+")",false,()=>{if(confirm("Puri watchlist clear kar dein?")){favs.clear();saveFavs();render()}}):null;
     if(clr)tools.append(clr);
+    watchlistBackupTools().forEach(x=>tools.append(x));
     app.append(panel("Watchlist / Favourites ("+favArr.length+")","var(--c4)",tools));
     app.append(el("p",{class:"note"},"stocks.json abhi load nahi hua, lekin saved symbols: "+(favArr.length?favArr.join(", "):"Koi nahi")));
     if(rawList.length)app.append(el("div",{class:"wrap"},stockTable(rawList,true)));
@@ -678,14 +717,15 @@ function watchlist(app){
     ex.onclick=()=>exportCSV(list,"watchlist.csv");
     tools.append(ex);
   }
+  watchlistBackupTools().forEach(x=>tools.append(x));
   if(favs.size){
     const clr=el("button",{class:"chip"},"Clear all ("+favs.size+")");
-    clr.onclick=()=>{favs.clear();saveFavs();render()};
+    clr.onclick=()=>{if(confirm("Puri watchlist clear kar dein? Pehle Backup JSON le lena behtar hai.")){favs.clear();saveFavs();render()}};
     tools.append(clr);
   }
   app.append(panel("Watchlist / Favourites ("+favs.size+")","var(--c4)",tools));
   if(!favs.size){
-    app.append(el("p",{class:"note"},"Kisi bhi stock ke aage ☆ (star) par tap karke yahan save karein. Yeh browser mein safe rehta hai."));
+    app.append(el("p",{class:"note"},"Kisi bhi stock ke aage ☆ (star) par tap karke yahan save karein. Purani watchlist hai to upar Import backup se wapas lao."));
     return;
   }
   const shown=Math.min(lim,list.length);
@@ -701,7 +741,7 @@ function screener(app){
   QUERIES.forEach(x=>{
     const pre=el("pre",{style:"white-space:pre-wrap;margin:8px 0;font:12px/1.5 ui-monospace,monospace;color:var(--mute)"},x.q);
     const a=el("a",{class:"chip on",href:"https://www.screener.in/screen/raw/?sort=&order=&source_id=&query="+encodeURIComponent(x.q),target:"_blank",rel:"noopener noreferrer",style:"text-decoration:none"},"Open in Screener.in");
-    const c=chip("Copy query",false,()=>{navigator.clipboard&&navigator.clipboard.writeText(x.q);c.textContent="Copied"});
+    const c=chip("Copy query",false,()=>copyText(x.q,c));
     app.append(el("div",{class:"card",style:"margin-bottom:10px"},[el("b",{},x.name),pre,el("div",{class:"tools"},[a,c])]));
   });
   app.append(el("p",{class:"note"},"To add more queries, add another entry to the QUERIES list in index.html."));
@@ -725,7 +765,9 @@ function render(){
   else if(tab==="stk")stocks(app);
   else watchlist(app);
 }
-load();setInterval(load,5*60*1000);
+load();
+setInterval(()=>{if(!document.hidden)load()},5*60*1000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js?v=4.5").catch(() => {});
