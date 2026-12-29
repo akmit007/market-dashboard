@@ -1,0 +1,36 @@
+{
+  "as_of": "2026-12-29",
+  "source": "NSE EOD ind_close_all",
+  "indices": {
+    "nifty500": {
+      "pe": 22.1,
+      "pb": 3.31,
+      "div_yield": 1.2,
+      "close": 23656.8
+    },
+    "nifty50": {
+      "pe": 20.59,
+      "pb": 3.1,
+      "div_yield": 1.35,
+      "close": 25274.85
+    },
+    "nifty100": {
+      "pe": 19.93,
+      "pb": 3.16,
+      "div_yield": 1.35,
+      "close": 26111.05
+    },
+    "niftymidcap150": {
+      "pe": 27.73,
+      "pb": 3.92,
+      "div_yield": 0.93,
+      "close": 22335.9
+    },
+    "niftysmallcap250": {
+      "pe": 32.12,
+      "pb": 3.43,
+      "div_yield": 0.75,
+      "close": 17794.3
+    }
+  }
+}
