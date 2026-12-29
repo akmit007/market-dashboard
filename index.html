@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Command Centre</title>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#1b4f9c">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f3f5f8;--card:#fff;--ink:#14202e;--mute:#66748a;--line:#dde3ec;--lead:#0c8a4f;--str:#1b4f9c;--weak:#c47a00;--worst:#c8372d;--chip:#e8eef8;--c1:#2f6fd6;--c2:#1f9d6b;--c3:#d9822b;--c4:#8e5bd6}
@@ -391,6 +393,11 @@ function render(){
   tab==="rot"?rotation(app):stocks(app);
 }
 load();setInterval(load,5*60*1000);
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(err => console.log(err));
+  });
+}
 </script>
 </body>
 </html>
